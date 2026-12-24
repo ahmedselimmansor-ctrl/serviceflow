@@ -146,7 +146,7 @@ export function ProviderPage() {
   const canAcceptNow = isAvailable && !activeJob;
 
   const acceptDisabledReason = !isAvailable
-    ? "You're off duty — switch to Available to accept requests."
+    ? "You're off duty - switch to Available to accept requests."
     : activeJob
       ? 'Complete your active request before accepting another.'
       : undefined;
@@ -192,12 +192,12 @@ export function ProviderPage() {
               </h1>
               <p className="mt-2 max-w-2xl text-[13.5px] leading-6 text-ink-muted">
                 Toggle your availability, keep your work location fresh, and accept nearby requests.
-                You can hold one active request at a time — make it count.
+                You can hold one active request at a time - make it count.
               </p>
             </div>
             <div className="hidden items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[11.5px] font-semibold text-ink/50 shadow-sm ring-1 ring-inset ring-ink/[0.07] lg:inline-flex">
               <Sparkles className="h-3.5 w-3.5 text-brand-500" strokeWidth={2.2} />
-              One active request per provider — enforced by the database
+              One active request per provider - enforced by the database
             </div>
           </div>
 
@@ -213,7 +213,7 @@ export function ProviderPage() {
             <StatTile
               icon={Radar}
               label="Nearby pending"
-              value={hasLocation ? (nearbyQuery.data?.meta.count ?? 0) : '—'}
+              value={hasLocation ? (nearbyQuery.data?.meta.count ?? 0) : '-'}
               loading={hasLocation && nearbyQuery.isLoading}
               tone="amber"
             />
@@ -500,7 +500,7 @@ export function ProviderPage() {
                 <EmptyState
                   icon={MapPin}
                   title="Set your work location"
-                  description="Add a location so we can rank pending pickups by distance from you—and so customers searching nearby can discover you."
+                  description="Add a location so we can rank pending pickups by distance from you, and so customers searching nearby can discover you."
                   action={
                     <Button size="sm" onClick={() => setLocationEditorOpen(true)}>
                       <MapPin className="h-3.5 w-3.5" strokeWidth={2.3} />
@@ -532,7 +532,7 @@ export function ProviderPage() {
                 <EmptyState
                   icon={Radar}
                   title="No pending pickups nearby"
-                  description={`Nothing is waiting within ${radiusKm} km of ${centerLabel} right now. Widen the radius or check back — new requests appear here the moment they're created.`}
+                  description={`Nothing is waiting within ${radiusKm} km of ${centerLabel} right now. Widen the radius or check back - new requests appear here the moment they're created.`}
                 />
               ) : (
                 <>
@@ -542,7 +542,7 @@ export function ProviderPage() {
                       <span>
                         {!isAvailable
                           ? "You're off duty, so accepting is disabled. Switch your availability to Available above to claim a request."
-                          : 'You already have an active request. Complete it before accepting another — only one active job is allowed at a time.'}
+                          : 'You already have an active request. Complete it before accepting another - only one active job is allowed at a time.'}
                       </span>
                     </div>
                   ) : null}
@@ -586,7 +586,7 @@ export function ProviderPage() {
               <p className="mt-4 flex items-center gap-1.5 text-[11px] text-ink/35">
                 <Info className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                 Only pending, unassigned requests appear here. Distances are measured from your saved
-                work location — if two providers tap Accept, exactly one wins.
+                work location - if two providers tap Accept, exactly one wins.
               </p>
             </div>
           ) : (

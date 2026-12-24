@@ -32,7 +32,7 @@ export function AppHeader({ socketStatus }: AppHeaderProps) {
       label: 'Offline',
       dot: 'bg-stone-400',
       pill: 'bg-stone-100 text-stone-600 ring-stone-500/15',
-      title: 'Real-time connection unavailable — lists still refresh on actions',
+      title: 'Real-time connection unavailable - lists still refresh on actions',
     },
   };
   const status = statusMeta[socketStatus];

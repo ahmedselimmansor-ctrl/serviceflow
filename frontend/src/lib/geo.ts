@@ -36,7 +36,7 @@ export function haversineDistanceKm(from: CoordinateLike, to: CoordinateLike): n
 }
 
 export function formatDistance(km: number): string {
-  if (!Number.isFinite(km)) return '—';
+  if (!Number.isFinite(km)) return '-';
   if (km < 1) return `${Math.max(10, Math.round((km * 1000) / 10) * 10)} m`;
   return `${km.toFixed(km < 10 ? 2 : 1)} km`;
 }

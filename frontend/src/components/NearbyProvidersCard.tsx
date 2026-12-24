@@ -197,7 +197,7 @@ export function NearbyProvidersCard({
             compact
             icon={UsersRound}
             title="No available providers in range"
-            description={`Nobody is available within ${radiusKm} km of ${centerLabel} right now. Try a wider radius — providers appear as soon as they go available.`}
+            description={`Nobody is available within ${radiusKm} km of ${centerLabel} right now. Try a wider radius - providers appear as soon as they go available.`}
           />
         ) : (
           <ul

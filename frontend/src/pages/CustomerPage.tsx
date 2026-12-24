@@ -59,7 +59,7 @@ const HOW_IT_WORKS = [
     icon: BadgeCheck,
     title: 'Track it to completion',
     description:
-      'Only the assigned provider can mark the job complete — you get a live notification when it happens.',
+      'Only the assigned provider can mark the job complete - you get a live notification when it happens.',
   },
 ];
 
@@ -216,7 +216,7 @@ export function CustomerPage() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-70" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-500" />
               </span>
-              Live dispatch — new requests notify available providers
+              Live dispatch - new requests notify available providers
             </div>
           </div>
 

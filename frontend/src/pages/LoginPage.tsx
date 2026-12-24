@@ -44,7 +44,7 @@ const HIGHLIGHTS = [
   {
     icon: ShieldCheck,
     title: 'One winner, guaranteed',
-    description: 'Simultaneous accepts are serialized in PostgreSQL — never a double assignment.',
+    description: 'Simultaneous accepts are serialized in PostgreSQL - never a double assignment.',
   },
   {
     icon: MapPin,
@@ -434,7 +434,7 @@ export function LoginPage() {
 
           <p className="mt-4 flex items-start gap-2 text-[11.5px] leading-5 text-ink/40">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-            There is no public registration or password recovery — accounts are provisioned and
+            There is no public registration or password recovery - accounts are provisioned and
             seeded for this demo. Demo credentials are shown for convenience and are local-only.
           </p>
 

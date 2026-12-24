@@ -156,7 +156,7 @@ export function CreateRequestPanel({
       pushToast({
         type: 'success',
         title: 'Request created',
-        message: `${request.reference} is pending — available providers were notified.`,
+        message: `${request.reference} is pending - available providers were notified.`,
       });
       onCreated?.(request);
     },
@@ -279,7 +279,7 @@ export function CreateRequestPanel({
               Where should we take it?
             </h2>
             <p className="mt-1.5 max-w-lg text-[13px] leading-5 text-ink/50">
-              Set a pickup and drop-off. Every available provider gets notified instantly — the first
+              Set a pickup and drop-off. Every available provider gets notified instantly - the first
               one to accept wins the job.
             </p>
           </div>
@@ -476,7 +476,7 @@ export function CreateRequestPanel({
             <div className="flex min-w-0 items-center gap-2.5">
               <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" strokeWidth={2.2} />
               <p className="text-[12.5px] leading-5 text-emerald-900">
-                <span className="font-mono font-bold">{lastCreated.reference}</span> created — waiting
+                <span className="font-mono font-bold">{lastCreated.reference}</span> created - waiting
                 for an available provider.
               </p>
             </div>

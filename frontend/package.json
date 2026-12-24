@@ -2,7 +2,7 @@
   "name": "serviceflow-web",
   "version": "1.0.0",
   "private": true,
-  "description": "ServiceFlow frontend — customer and provider workspaces for service request assignment",
+  "description": "ServiceFlow frontend - customer and provider workspaces for service request assignment",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",

@@ -227,7 +227,7 @@ export function RequestDetailDrawer({ requestId, onClose, role, userId }: Reques
                 </div>
                 <span
                   className="shrink-0 rounded-full bg-white px-2 py-1 font-mono text-[10px] font-bold text-ink/45 ring-1 ring-inset ring-ink/[0.07]"
-                  title="Optimistic-locking version — increments on every state change"
+                  title="Optimistic-locking version - increments on every state change"
                 >
                   v{request.version}
                 </span>
@@ -396,9 +396,9 @@ export function RequestDetailDrawer({ requestId, onClose, role, userId }: Reques
                   {request.status === 'PENDING' && role === 'CUSTOMER'
                     ? 'Waiting for an available provider to accept.'
                     : request.status === 'COMPLETED'
-                      ? 'This request is completed — no further actions are available.'
+                      ? 'This request is completed - no further actions are available.'
                       : request.status === 'CANCELLED'
-                        ? 'This request was cancelled — no further actions are available.'
+                        ? 'This request was cancelled - no further actions are available.'
                         : 'No actions are available for you on this request.'}
                 </p>
               )}
