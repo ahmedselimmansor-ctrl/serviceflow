@@ -197,7 +197,13 @@ docker compose ps
 | Redis | `localhost:6379` | Internal Compose network uses `redis:6379` |
 | pgAdmin | http://localhost:5050 | Login `admin@serviceflow.dev` / `ServiceFlow@Admin123!` (local demo) |
 
-**pgAdmin:** the container is pre-configured with the **ServiceFlow PostgreSQL** server (`Host: db`, `Port: 5432`, `Database: serviceflow`, `User: serviceflow`). The password is supplied automatically from `docker/pgadmin/pgpass` through the `.pgpass` connection parameter, so the server connects with no password prompt. After logging in, expand **Servers → ServiceFlow PostgreSQL → Databases → serviceflow → Schemas → public → Tables** to browse `users` and `service_requests`, or open the **Query Tool** to run SQL. `servers.json` is re-applied on every pgAdmin start (`PGADMIN_REPLACE_SERVERS_ON_STARTUP=True`). The `servers.json` and `pgpass` files contain the default local demo values — if you change `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` in `.env`, update those two files as well (or add/edit the server in the pgAdmin UI).
+**pgAdmin:** the container is pre-configured with the **ServiceFlow PostgreSQL** server (`Host: db`, `Port: 5432`, `Database: serviceflow`, `User: serviceflow`). The password is supplied automatically from `docker/pgadmin/pgpass` through the `.pgpass` connection parameter, so the server connects with no password prompt. After logging in, expand **Servers → ServiceFlow PostgreSQL → Databases → serviceflow → Schemas → public → Tables** to browse `users` and `service_requests`, or open the **Query Tool** to run SQL. The server is imported from `docker/pgadmin/servers.json` and `pgpass` is copied into pgAdmin's storage on first start. If you change `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` in `.env` after pgAdmin has already initialized, edit the server in the pgAdmin UI — or update `servers.json` + `pgpass` and reset pgAdmin's data volume to re-import them:
+
+```bash
+docker compose rm -sf pgadmin
+docker volume rm serviceflow_pgadmin_data
+docker compose up -d pgadmin
+```
 
 On startup the `api` container automatically runs `prisma migrate deploy`, then the idempotent seed (`prisma/seed.js`), then starts the API. No manual database setup is required.
 

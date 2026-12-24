@@ -43,7 +43,6 @@ services:
       PGADMIN_DISABLE_POSTFIX: "1"
       PGADMIN_CONFIG_MAIL_SERVER: "None"
       PGADMIN_SERVER_JSON_FILE: "/pgadmin4/servers.json"
-      PGADMIN_REPLACE_SERVERS_ON_STARTUP: "True"
       PGPASS_FILE: "/pgadmin4/pgpass"
     ports:
       - "${PGADMIN_PORT:-5050}:80"
