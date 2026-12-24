@@ -20,7 +20,7 @@ interface FeedChangedEvent {
  * and meaningful changes are surfaced as toasts.
  */
 export function useRequestSocket(): SocketStatus {
-  const { token, user } = useAuth();
+  const { token, user, expireSession } = useAuth();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const [status, setStatus] = useState<SocketStatus>('connecting');
@@ -49,7 +49,15 @@ export function useRequestSocket(): SocketStatus {
       invalidateRequests();
     };
     const handleDisconnect = () => setStatus('disconnected');
-    const handleConnectError = () => setStatus('disconnected');
+    const handleConnectError = (error: Error) => {
+      setStatus('disconnected');
+      if (error?.message === 'UNAUTHORIZED') {
+        // The JWT expired or the account was disabled: stop retrying forever
+        // and surface the same session-expired flow as an API 401.
+        socket.disconnect();
+        expireSession(token);
+      }
+    };
 
     const handleCreated = (request: ServiceRequest) => {
       invalidateRequests();
@@ -139,7 +147,7 @@ export function useRequestSocket(): SocketStatus {
       socket.off('request.feed.changed', handleFeedChanged);
       socket.disconnect();
     };
-  }, [token, userId, userRole, queryClient]);
+  }, [token, userId, userRole, queryClient, expireSession]);
 
   return status;
 }

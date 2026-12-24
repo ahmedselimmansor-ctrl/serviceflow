@@ -935,7 +935,7 @@
   },
   "info": {
     "title": "ServiceFlow API",
-    "description": "Backend API for **ServiceFlow** — a service request and assignment platform.\n\n### Roles\n- **CUSTOMER** — creates requests, lists/cancels their own pending requests.\n- **PROVIDER** — manages availability, discovers eligible work, accepts and completes requests.\n\n### Authentication\nCall `POST /auth/login` with a seeded demo account, then click **Authorize** and paste the JWT.\n\n### Error envelope\nEvery error uses the same shape: `{ success: false, statusCode, error, code, message, details?, path, method, requestId, timestamp }`.\n\n### Assignment guarantees\nConcurrent accepts are arbitrated by PostgreSQL row locks, a conditional UPDATE, and a partial unique index that allows at most one ACCEPTED request per provider.",
+    "description": "Backend API for **ServiceFlow** - a service request and assignment platform.\n\n### Roles\n- **CUSTOMER** - creates requests, lists/cancels their own pending requests.\n- **PROVIDER** - manages availability, discovers eligible work, accepts and completes requests.\n\n### Authentication\nCall `POST /auth/login` with a seeded demo account, then click **Authorize** and paste the JWT.\n\n### Error envelope\nEvery error uses the same shape: `{ success: false, statusCode, error, code, message, details?, path, method, requestId, timestamp }`.\n\n### Assignment guarantees\nConcurrent accepts are arbitrated by PostgreSQL row locks, a conditional UPDATE, and a partial unique index that allows at most one ACCEPTED request per provider.",
     "version": "1.0.0",
     "contact": {}
   },

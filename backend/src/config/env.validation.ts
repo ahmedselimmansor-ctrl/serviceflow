@@ -24,6 +24,7 @@ const envSchema = z.object({
   LOG_PRETTY: booleanFromString,
 
   GLOBAL_THROTTLE_LIMIT: z.coerce.number().int().min(1).default(300),
+  AUTH_THROTTLE_LIMIT: z.coerce.number().int().min(1).default(20),
   THROTTLE_TTL_MS: z.coerce.number().int().min(1000).default(60000),
 
   WS_REDIS_ADAPTER: booleanFromString,
@@ -43,7 +44,7 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     const details = parsed.error.issues
       .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)
       .join('; ');
-    throw new Error(`Invalid environment configuration — ${details}`);
+    throw new Error(`Invalid environment configuration - ${details}`);
   }
 
   return { ...config, ...parsed.data };

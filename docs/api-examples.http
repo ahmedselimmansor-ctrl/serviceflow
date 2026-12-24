@@ -1,4 +1,4 @@
-# ServiceFlow API — runnable HTTP examples
+# ServiceFlow API - runnable HTTP examples
 #
 # Works with the VS Code "REST Client" extension, JetBrains HTTP Client, or as
 # copy-paste curl reference. Start the stack first:
@@ -37,7 +37,7 @@ GET {{baseUrl}}/health
 ### Auth
 ### ---------------------------------------------------------------------------
 
-### Login as seeded customer — copy accessToken → @customerToken
+### Login as seeded customer - copy accessToken → @customerToken
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -46,7 +46,7 @@ Content-Type: application/json
   "password": "{{customerPassword}}"
 }
 
-### Login as seeded provider 1 (Omar, AVAILABLE) — copy accessToken → @providerToken
+### Login as seeded provider 1 (Omar, AVAILABLE) - copy accessToken → @providerToken
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -55,7 +55,7 @@ Content-Type: application/json
   "password": "{{providerPassword}}"
 }
 
-### Login as seeded provider 2 (Sara, AVAILABLE) — copy accessToken → @provider2Token
+### Login as seeded provider 2 (Sara, AVAILABLE) - copy accessToken → @provider2Token
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -64,7 +64,7 @@ Content-Type: application/json
   "password": "{{providerPasswordShared}}"
 }
 
-### Login as seeded provider 3 (Youssef, UNAVAILABLE) — copy accessToken → @provider3Token
+### Login as seeded provider 3 (Youssef, UNAVAILABLE) - copy accessToken → @provider3Token
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -73,7 +73,7 @@ Content-Type: application/json
   "password": "{{providerPasswordShared}}"
 }
 
-### Login failure — 401 INVALID_CREDENTIALS
+### Login failure - 401 INVALID_CREDENTIALS
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -86,7 +86,7 @@ Content-Type: application/json
 GET {{baseUrl}}/auth/me
 Authorization: Bearer {{customerToken}}
 
-### Current user without token — 401 UNAUTHORIZED
+### Current user without token - 401 UNAUTHORIZED
 GET {{baseUrl}}/auth/me
 
 ### ---------------------------------------------------------------------------
@@ -104,7 +104,7 @@ Content-Type: application/json
   "longitude": 31.2357
 }
 
-### Provider 1: go UNAVAILABLE (200) — then accepts fail with 409 PROVIDER_UNAVAILABLE
+### Provider 1: go UNAVAILABLE (200) - then accepts fail with 409 PROVIDER_UNAVAILABLE
 PATCH {{baseUrl}}/providers/me/availability
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -135,7 +135,7 @@ Content-Type: application/json
   "longitude": 31.31
 }
 
-### Availability as customer — 403 INSUFFICIENT_ROLE
+### Availability as customer - 403 INSUFFICIENT_ROLE
 PATCH {{baseUrl}}/providers/me/availability
 Authorization: Bearer {{customerToken}}
 Content-Type: application/json
@@ -144,7 +144,7 @@ Content-Type: application/json
   "availability": "AVAILABLE"
 }
 
-### Invalid availability — 400 VALIDATION_ERROR
+### Invalid availability - 400 VALIDATION_ERROR
 PATCH {{baseUrl}}/providers/me/availability
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -153,7 +153,7 @@ Content-Type: application/json
   "availability": "BUSY"
 }
 
-### Only latitude without longitude — 400 VALIDATION_ERROR
+### Only latitude without longitude - 400 VALIDATION_ERROR
 PATCH {{baseUrl}}/providers/me/availability
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -171,14 +171,14 @@ Authorization: Bearer {{customerToken}}
 GET {{baseUrl}}/providers/available?lat=51.5074&lng=-0.1278&radiusKm=10
 Authorization: Bearer {{customerToken}}
 
-### Discover providers without auth — 401 UNAUTHORIZED
+### Discover providers without auth - 401 UNAUTHORIZED
 GET {{baseUrl}}/providers/available?lat=30.0444&lng=31.2357
 
 ### ---------------------------------------------------------------------------
 ### Requests: create + list + detail
 ### ---------------------------------------------------------------------------
 
-### Customer creates a request (201) — copy id → @requestId
+### Customer creates a request (201) - copy id → @requestId
 POST {{baseUrl}}/requests
 Authorization: Bearer {{customerToken}}
 Content-Type: application/json
@@ -205,7 +205,7 @@ Content-Type: application/json
   "destinationLongitude": 31.2089
 }
 
-### Create request as provider — 403 INSUFFICIENT_ROLE
+### Create request as provider - 403 INSUFFICIENT_ROLE
 POST {{baseUrl}}/requests
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -217,7 +217,7 @@ Content-Type: application/json
   "destinationLongitude": 31.26
 }
 
-### Create request with invalid coordinates / identical endpoints — 400 VALIDATION_ERROR
+### Create request with invalid coordinates / identical endpoints - 400 VALIDATION_ERROR
 POST {{baseUrl}}/requests
 Authorization: Bearer {{customerToken}}
 Content-Type: application/json
@@ -229,7 +229,7 @@ Content-Type: application/json
   "destinationLongitude": 31.22
 }
 
-### Create request with unknown extra field — 400 VALIDATION_ERROR (whitelist reject)
+### Create request with unknown extra field - 400 VALIDATION_ERROR (whitelist reject)
 POST {{baseUrl}}/requests
 Authorization: Bearer {{customerToken}}
 Content-Type: application/json
@@ -262,7 +262,7 @@ Authorization: Bearer {{providerToken}}
 GET {{baseUrl}}/requests?scope=eligible&limit=50
 Authorization: Bearer {{providerToken}}
 
-### Invalid status filter — 400 VALIDATION_ERROR
+### Invalid status filter - 400 VALIDATION_ERROR
 GET {{baseUrl}}/requests?status=UNKNOWN
 Authorization: Bearer {{providerToken}}
 
@@ -270,7 +270,7 @@ Authorization: Bearer {{providerToken}}
 GET {{baseUrl}}/requests/available?lat=30.0444&lng=31.2357&radiusKm=25&limit=20
 Authorization: Bearer {{providerToken}}
 
-### Nearby pending requests as customer — 403 INSUFFICIENT_ROLE
+### Nearby pending requests as customer - 403 INSUFFICIENT_ROLE
 GET {{baseUrl}}/requests/available?lat=30.0444&lng=31.2357
 Authorization: Bearer {{customerToken}}
 
@@ -282,11 +282,11 @@ Authorization: Bearer {{customerToken}}
 GET {{baseUrl}}/requests/{{requestId}}
 Authorization: Bearer {{providerToken}}
 
-### Malformed request id — 400 VALIDATION_ERROR
+### Malformed request id - 400 VALIDATION_ERROR
 GET {{baseUrl}}/requests/not-a-uuid
 Authorization: Bearer {{customerToken}}
 
-### Unknown request id — 404 REQUEST_NOT_FOUND
+### Unknown request id - 404 REQUEST_NOT_FOUND
 GET {{baseUrl}}/requests/00000000-0000-4000-8000-000000000000
 Authorization: Bearer {{customerToken}}
 
@@ -294,29 +294,29 @@ Authorization: Bearer {{customerToken}}
 ### Accept: race safety, idempotency, one active request per provider
 ### ---------------------------------------------------------------------------
 
-### Provider 1 accepts the request (200) — copy acceptedAt and version
+### Provider 1 accepts the request (200) - copy acceptedAt and version
 POST {{baseUrl}}/requests/{{requestId}}/accept
 Authorization: Bearer {{providerToken}}
 
-### Repeated accept by the SAME provider — 200 idempotent (same acceptedAt / version)
+### Repeated accept by the SAME provider - 200 idempotent (same acceptedAt / version)
 POST {{baseUrl}}/requests/{{requestId}}/accept
 Authorization: Bearer {{providerToken}}
 
-### Provider 2 tries to accept the already-accepted request — 409 REQUEST_ALREADY_ACCEPTED
+### Provider 2 tries to accept the already-accepted request - 409 REQUEST_ALREADY_ACCEPTED
 POST {{baseUrl}}/requests/{{requestId}}/accept
 Authorization: Bearer {{provider2Token}}
 
-### Provider 3 (UNAVAILABLE) accepts a fresh pending request — 409 PROVIDER_UNAVAILABLE
+### Provider 3 (UNAVAILABLE) accepts a fresh pending request - 409 PROVIDER_UNAVAILABLE
 # (create a new request first, then paste its id above)
 POST {{baseUrl}}/requests/{{requestId}}/accept
 Authorization: Bearer {{provider3Token}}
 
-### Customer tries to accept — 403 INSUFFICIENT_ROLE
+### Customer tries to accept - 403 INSUFFICIENT_ROLE
 POST {{baseUrl}}/requests/{{requestId}}/accept
 Authorization: Bearer {{customerToken}}
 
 ### Provider 1 tries to accept a second pending request while holding an active job
-### — 409 PROVIDER_HAS_ACTIVE_REQUEST (also enforced by partial unique index)
+### - 409 PROVIDER_HAS_ACTIVE_REQUEST (also enforced by partial unique index)
 # (create another pending request, paste its id above, run while above is ACCEPTED)
 POST {{baseUrl}}/requests/{{requestId}}/accept
 Authorization: Bearer {{providerToken}}
@@ -336,15 +336,15 @@ Authorization: Bearer {{providerToken}}
 POST {{baseUrl}}/requests/{{requestId}}/complete
 Authorization: Bearer {{providerToken}}
 
-### Repeated complete — 409 INVALID_STATUS_TRANSITION
+### Repeated complete - 409 INVALID_STATUS_TRANSITION
 POST {{baseUrl}}/requests/{{requestId}}/complete
 Authorization: Bearer {{providerToken}}
 
-### Provider 2 tries to complete provider 1's accepted request — 403 REQUEST_NOT_ASSIGNED_TO_YOU
+### Provider 2 tries to complete provider 1's accepted request - 403 REQUEST_NOT_ASSIGNED_TO_YOU
 POST {{baseUrl}}/requests/{{requestId}}/complete
 Authorization: Bearer {{provider2Token}}
 
-### Customer tries to complete — 403 INSUFFICIENT_ROLE
+### Customer tries to complete - 403 INSUFFICIENT_ROLE
 POST {{baseUrl}}/requests/{{requestId}}/complete
 Authorization: Bearer {{customerToken}}
 
@@ -356,15 +356,15 @@ Authorization: Bearer {{customerToken}}
 POST {{baseUrl}}/requests/{{requestId}}/cancel
 Authorization: Bearer {{customerToken}}
 
-### Repeated cancel — 409 INVALID_STATUS_TRANSITION
+### Repeated cancel - 409 INVALID_STATUS_TRANSITION
 POST {{baseUrl}}/requests/{{requestId}}/cancel
 Authorization: Bearer {{customerToken}}
 
-### Provider tries to cancel — 403 INSUFFICIENT_ROLE
+### Provider tries to cancel - 403 INSUFFICIENT_ROLE
 POST {{baseUrl}}/requests/{{requestId}}/cancel
 Authorization: Bearer {{providerToken}}
 
-### Cancel an already ACCEPTED request — 409 INVALID_STATUS_TRANSITION
+### Cancel an already ACCEPTED request - 409 INVALID_STATUS_TRANSITION
 POST {{baseUrl}}/requests/{{requestId}}/cancel
 Authorization: Bearer {{customerToken}}
 

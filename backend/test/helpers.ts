@@ -1,10 +1,12 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AvailabilityStatus, Role } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+import { createValidationPipe } from '../src/common/pipes/validation-pipe.factory';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 
@@ -30,17 +32,10 @@ export async function createTestApp(): Promise<TestContext> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication({ logger: false });
 
-  // Mirrors main.ts's global validation behavior. Guards, filters and
-  // interceptors come from AppModule providers (APP_GUARD / APP_FILTER).
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: { enableImplicitConversion: false },
-      validationError: { target: false, value: false },
-    }),
-  );
+  // Uses the same middleware and validation pipeline as main.ts. Guards,
+  // filters and interceptors come from AppModule providers.
+  app.use(requestIdMiddleware);
+  app.useGlobalPipes(createValidationPipe());
 
   await app.init();
 
@@ -53,9 +48,7 @@ export async function createTestApp(): Promise<TestContext> {
 
 /** Clears all application tables and cache between tests. */
 export async function resetDatabase(ctx: TestContext): Promise<void> {
-  await ctx.prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "service_requests", "users" RESTART IDENTITY CASCADE',
-  );
+  await ctx.prisma.$executeRawUnsafe('TRUNCATE TABLE "service_requests", "users" RESTART IDENTITY CASCADE');
   await ctx.redis.flushAllForTests();
 }
 
@@ -70,21 +63,19 @@ export interface CreateUserOptions {
   isActive?: boolean;
 }
 
-export async function createUser(
-  prisma: PrismaService,
-  options: CreateUserOptions,
-): Promise<TestUser> {
+export async function createUser(prisma: PrismaService, options: CreateUserOptions): Promise<TestUser> {
   userCounter += 1;
   const id = randomUUID();
   const roleLabel = options.role === Role.CUSTOMER ? 'customer' : 'provider';
   const email = options.email ?? `${roleLabel}${userCounter}-${id.slice(0, 8)}@test.local`;
   const password = options.password ?? (options.role === Role.CUSTOMER ? 'Customer@123!' : 'Provider@123!');
   const fullName =
-    options.fullName ?? (options.role === Role.CUSTOMER ? `Customer ${userCounter}` : `Provider ${userCounter}`);
+    options.fullName ??
+    (options.role === Role.CUSTOMER ? `Customer ${userCounter}` : `Provider ${userCounter}`);
 
   const isProvider = options.role === Role.PROVIDER;
   const availability = isProvider
-    ? options.availability ?? AvailabilityStatus.AVAILABLE
+    ? (options.availability ?? AvailabilityStatus.AVAILABLE)
     : AvailabilityStatus.UNAVAILABLE;
 
   let latitude: number | null = null;

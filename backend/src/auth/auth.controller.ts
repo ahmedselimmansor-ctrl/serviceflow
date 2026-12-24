@@ -19,10 +19,10 @@ import { AuthService, LoginResult } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { AuthUserDto, LoginResponseDto } from './dto/login-response.dto';
 
-// Read at module load. Production/Compose supply these before Node starts; tests
-// set them in test/setup-env.ts to avoid throttling their own login calls.
-const LOGIN_THROTTLE_LIMIT = Number(process.env.AUTH_THROTTLE_LIMIT ?? 20) || 20;
-const THROTTLE_TTL_MS = Number(process.env.THROTTLE_TTL_MS ?? 60_000) || 60_000;
+function positiveInt(raw: string | undefined, fallback: number): number {
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : fallback;
+}
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -30,7 +30,14 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
-  @Throttle({ default: { limit: LOGIN_THROTTLE_LIMIT, ttl: THROTTLE_TTL_MS } })
+  // Resolved lazily per request so values loaded from a local .env by
+  // ConfigModule (and validated at startup) are honoured.
+  @Throttle({
+    default: {
+      limit: () => positiveInt(process.env.AUTH_THROTTLE_LIMIT, 20),
+      ttl: () => positiveInt(process.env.THROTTLE_TTL_MS, 60_000),
+    },
+  })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

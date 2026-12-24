@@ -1,14 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { AvailabilityStatus, Role } from '@prisma/client';
 import request from 'supertest';
-import {
-  authHeader,
-  createTestApp,
-  createUser,
-  loginAs,
-  resetDatabase,
-  TestContext,
-} from './helpers';
+import { authHeader, createTestApp, createUser, loginAs, resetDatabase, TestContext } from './helpers';
 
 describe('Auth, availability, discovery & validation (e2e)', () => {
   let ctx: TestContext;
@@ -100,13 +93,32 @@ describe('Auth, availability, discovery & validation (e2e)', () => {
         .send({ email: 'not-an-email', password: 'x' })
         .expect(400);
       expect(malformed.body.code).toBe('VALIDATION_ERROR');
-      expect(Array.isArray(malformed.body.details)).toBe(true);
+      expect(malformed.body.details).toEqual(
+        expect.arrayContaining([expect.objectContaining({ field: 'email', message: expect.any(String) })]),
+      );
 
       const extraField = await request(app.getHttpServer())
         .post('/auth/login')
         .send({ email: 'customer@test.local', password: 'Customer@123!', role: 'PROVIDER' })
         .expect(400);
       expect(extraField.body.code).toBe('VALIDATION_ERROR');
+      expect(extraField.body.details).toEqual(
+        expect.arrayContaining([expect.objectContaining({ field: 'role', message: expect.any(String) })]),
+      );
+    });
+
+    it('returns a sanitised validation error for malformed JSON bodies', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/auth/login')
+        .set('Content-Type', 'application/json')
+        .send('{"email": "customer@test.local"');
+
+      expect(response.status).toBe(400);
+      expect(response.body.code).toBe('VALIDATION_ERROR');
+      expect(response.body.message).toBe('Request validation failed.');
+      expect(response.body.details).toBeUndefined();
+      expect(typeof response.body.requestId).toBe('string');
+      expect(response.body.requestId).toBe(response.headers['x-request-id']);
     });
 
     it('rejects a disabled account', async () => {
@@ -292,7 +304,11 @@ describe('Auth, availability, discovery & validation (e2e)', () => {
       expect(wider.body.data.map((provider: { id: string }) => provider.id)).toEqual([near.id, far.id]);
       expect(wider.body.data[0].distanceKm).toBeLessThan(wider.body.data[1].distanceKm);
       // The unavailable provider is much closer but must never be discoverable.
-      expect(wider.body.data.some((provider: { fullName: string }) => provider.fullName === 'Unavailable Provider')).toBe(false);
+      expect(
+        wider.body.data.some(
+          (provider: { fullName: string }) => provider.fullName === 'Unavailable Provider',
+        ),
+      ).toBe(false);
 
       // Second identical call is served from the cached result.
       const cached = await request(app.getHttpServer())

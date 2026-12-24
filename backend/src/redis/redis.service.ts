@@ -28,7 +28,7 @@ export class RedisService implements OnModuleDestroy {
       const now = Date.now();
       if (now - this.lastErrorLogAt > 10_000) {
         this.lastErrorLogAt = now;
-        this.logger.warn(`Redis unavailable — continuing with database fallback (${error.message})`);
+        this.logger.warn(`Redis unavailable - continuing with database fallback (${error.message})`);
       }
     });
   }

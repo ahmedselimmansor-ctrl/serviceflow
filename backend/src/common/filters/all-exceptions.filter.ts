@@ -102,6 +102,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message = 'Authentication is required to access this resource.';
       } else if (statusCode === HttpStatus.NOT_FOUND && code === 'NOT_FOUND') {
         message = `Route ${method} ${path} was not found.`;
+      } else if (statusCode === HttpStatus.BAD_REQUEST && code === 'BAD_REQUEST') {
+        // Framework-level 400s (e.g. Express body-parser SyntaxError or a
+        // malformed URI) arrive as plain BadRequestException. Normalise them
+        // so parser internals never leak to clients.
+        code = 'VALIDATION_ERROR';
+        message = 'Request validation failed.';
+        details = undefined;
       }
     } else {
       this.logger.error(

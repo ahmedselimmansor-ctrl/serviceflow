@@ -2,12 +2,12 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { randomUUID } from 'crypto';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthModule } from './auth/auth.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
+import { resolveRequestId } from './common/middleware/request-id.middleware';
 import { validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -34,11 +34,9 @@ import { RequestsModule } from './requests/requests.module';
           pinoHttp: {
             level: logLevel,
             genReqId: (req, res) => {
-              const header = req.headers['x-request-id'];
-              const id =
-                typeof header === 'string' && header.length > 0 && header.length <= 128
-                  ? header
-                  : randomUUID();
+              const existing = (req as { id?: unknown }).id;
+              if (typeof existing === 'string' && existing.length > 0) return existing;
+              const id = resolveRequestId(req);
               res.setHeader('x-request-id', id);
               return id;
             },

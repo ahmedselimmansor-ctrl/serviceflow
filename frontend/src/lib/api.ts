@@ -16,13 +16,13 @@ import type {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 
 let authToken: string | null = null;
-let unauthorizedHandler: (() => void) | null = null;
+let unauthorizedHandler: ((rejectedToken: string | null) => void) | null = null;
 
 export function setApiToken(token: string | null): void {
   authToken = token;
 }
 
-export function setUnauthorizedHandler(handler: (() => void) | null): void {
+export function setUnauthorizedHandler(handler: ((rejectedToken: string | null) => void) | null): void {
   unauthorizedHandler = handler;
 }
 
@@ -64,8 +64,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  if (authToken && !skipAuth) {
-    headers.set('Authorization', `Bearer ${authToken}`);
+  const requestToken = skipAuth ? null : authToken;
+  if (requestToken) {
+    headers.set('Authorization', `Bearer ${requestToken}`);
   }
 
   let response: Response;
@@ -103,7 +104,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     );
 
     if (response.status === 401 && !skipAuth) {
-      unauthorizedHandler?.();
+      unauthorizedHandler?.(requestToken);
     }
     throw error;
   }

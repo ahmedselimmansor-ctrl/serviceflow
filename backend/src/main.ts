@@ -1,11 +1,12 @@
 import 'reflect-metadata';
-import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { requestIdMiddleware } from './common/middleware/request-id.middleware';
+import { createValidationPipe } from './common/pipes/validation-pipe.factory';
 import { isOriginAllowed } from './common/utils/cors';
 
 async function bootstrap(): Promise<void> {
@@ -21,6 +22,10 @@ async function bootstrap(): Promise<void> {
   // Behind the Compose nginx reverse proxy, honour one X-Forwarded-For hop so
   // rate limiting sees the real client IP.
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
+  // Registered before Nest's body parser so malformed JSON errors still get
+  // a correlation id.
+  app.use(requestIdMiddleware);
 
   app.use(
     helmet({
@@ -40,25 +45,17 @@ async function bootstrap(): Promise<void> {
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
   });
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: { enableImplicitConversion: false },
-      validationError: { target: false, value: false },
-    }),
-  );
+  app.useGlobalPipes(createValidationPipe());
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('ServiceFlow API')
     .setDescription(
       [
-        'Backend API for **ServiceFlow** — a service request and assignment platform.',
+        'Backend API for **ServiceFlow** - a service request and assignment platform.',
         '',
         '### Roles',
-        '- **CUSTOMER** — creates requests, lists/cancels their own pending requests.',
-        '- **PROVIDER** — manages availability, discovers eligible work, accepts and completes requests.',
+        '- **CUSTOMER** - creates requests, lists/cancels their own pending requests.',
+        '- **PROVIDER** - manages availability, discovers eligible work, accepts and completes requests.',
         '',
         '### Authentication',
         'Call `POST /auth/login` with a seeded demo account, then click **Authorize** and paste the JWT.',
@@ -72,7 +69,12 @@ async function bootstrap(): Promise<void> {
     )
     .setVersion('1.0.0')
     .addBearerAuth(
-      { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'JWT access token from /auth/login' },
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'JWT access token from /auth/login',
+      },
       'bearer',
     )
     .addTag('Auth', 'Login and current user')
@@ -90,7 +92,7 @@ async function bootstrap(): Promise<void> {
   await app.listen(port, '0.0.0.0');
 
   logger.log(
-    `ServiceFlow API listening on http://localhost:${port} (${nodeEnv}) — Swagger UI: http://localhost:${port}/docs`,
+    `ServiceFlow API listening on http://localhost:${port} (${nodeEnv}) - Swagger UI: http://localhost:${port}/docs`,
     'Bootstrap',
   );
 }

@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -24,6 +25,7 @@ interface AuthContextValue {
   initializing: boolean;
   login: (email: string, password: string) => Promise<AuthUser>;
   logout: () => void;
+  expireSession: (rejectedToken?: string | null) => void;
   refreshUser: () => Promise<AuthUser | null>;
 }
 
@@ -65,8 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [initializing, setInitializing] = useState(true);
+  const sessionActiveRef = useRef(false);
+  const activeTokenRef = useRef<string | null>(null);
 
   const clearSession = useCallback(() => {
+    sessionActiveRef.current = false;
+    activeTokenRef.current = null;
     setApiToken(null);
     setToken(null);
     setUser(null);
@@ -88,16 +94,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const freshUser = await api.me();
         if (cancelled) return;
+        sessionActiveRef.current = true;
+        activeTokenRef.current = stored.token;
         setToken(stored.token);
         setUser(freshUser);
         writeStoredSession({ token: stored.token, user: freshUser });
       } catch (error) {
         if (cancelled) return;
         if (error instanceof ApiError && error.status === 401) {
+          sessionActiveRef.current = false;
+          activeTokenRef.current = null;
           setApiToken(null);
           writeStoredSession(null);
         } else {
           // Network hiccup: keep the user signed in with the cached profile.
+          sessionActiveRef.current = true;
+          activeTokenRef.current = stored.token;
           setToken(stored.token);
           setUser(stored.user);
         }
@@ -112,22 +124,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Any 401 from an authenticated API call ends the session with a clear message.
-  useEffect(() => {
-    if (initializing) return undefined;
-    setUnauthorizedHandler(() => {
+  // Ends the active session once, ignoring stale 401s from a previous token.
+  const expireSession = useCallback(
+    (rejectedToken?: string | null) => {
+      if (rejectedToken !== undefined && rejectedToken !== activeTokenRef.current) return;
+      if (!sessionActiveRef.current) return;
       clearSession();
       pushToast({
         type: 'warning',
         title: 'Session expired',
         message: 'Please sign in again to continue.',
       });
-    });
+    },
+    [clearSession, pushToast],
+  );
+
+  // Any 401 from an authenticated API call ends the session with a clear message.
+  useEffect(() => {
+    if (initializing) return undefined;
+    setUnauthorizedHandler((rejectedToken) => expireSession(rejectedToken));
     return () => setUnauthorizedHandler(null);
-  }, [initializing, clearSession, pushToast]);
+  }, [initializing, expireSession]);
 
   const login = useCallback(async (email: string, password: string): Promise<AuthUser> => {
     const result = await api.login(email, password);
+    sessionActiveRef.current = true;
+    activeTokenRef.current = result.accessToken;
     setApiToken(result.accessToken);
     setToken(result.accessToken);
     setUser(result.user);
@@ -148,8 +170,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [token]);
 
   const value = useMemo(
-    () => ({ user, token, initializing, login, logout, refreshUser }),
-    [user, token, initializing, login, logout, refreshUser],
+    () => ({ user, token, initializing, login, logout, expireSession, refreshUser }),
+    [user, token, initializing, login, logout, expireSession, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

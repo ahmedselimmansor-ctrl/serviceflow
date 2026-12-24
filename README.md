@@ -9,7 +9,7 @@ The repository contains:
 - **Backend** - NestJS 11 + TypeScript + PostgreSQL 16 + Prisma + Redis 7 + Socket.IO + Swagger + structured logging.
 - **Frontend** - React 19 + Vite + TypeScript + Tailwind CSS dashboard for both roles (bonus: a UI was not required by the brief).
 - **Infrastructure** - one-command `docker compose up --build` with PostgreSQL, Redis, pgAdmin, API and Nginx-served web app.
-- **Automated tests** - unit tests plus 31 end-to-end tests running against a **real PostgreSQL** instance (including true concurrent accept races), plus a real-browser smoke test of the UI.
+- **Automated tests** - unit tests plus 32 end-to-end tests running against a **real PostgreSQL** instance (including true concurrent accept races), plus a real-browser smoke test of the UI.
 
 ---
 
@@ -53,14 +53,14 @@ The repository contains:
 | Provider availability `AVAILABLE` / `UNAVAILABLE` | ✅ | `PATCH /providers/me/availability` |
 | Customer creates a request (unique ID, customer, pickup/destination coords, assigned provider `null`, status, timestamps) | ✅ | `POST /requests`; `reference` + UUID `id` |
 | Available providers can accept pending requests | ✅ | `POST /requests/:id/accept` checks role, active flag + `AVAILABLE` |
-| Only one accepter under concurrency | ✅ | Row lock + conditional UPDATE + partial unique index + 31 e2e tests incl. real race |
+| Only one accepter under concurrency | ✅ | Row lock + conditional UPDATE + partial unique index + 32 e2e tests incl. real race |
 | Repeated accepts do not duplicate assignment | ✅ | Idempotent `200` when the same provider already owns it; unique violation mapped to `409` |
 | Provider cannot hold multiple active requests | ✅ | Partial unique index `service_requests_one_active_per_provider_idx` + API pre-check + e2e test |
 | DB-level integrity of assignment | ✅ | `service_requests_assignment_integrity` CHECK + partial unique index + FKs |
 | Lifecycle `PENDING → ACCEPTED → COMPLETED` and `PENDING → CANCELLED` | ✅ | Only assigned provider completes; only owning customer cancels a pending request |
 | Authentication, RBAC, validation, privacy, error handling | ✅ | JWT, role guard, `class-validator` whitelisting, scoped reads, uniform error envelope |
 | Required endpoints | ✅ | All 7 implemented and documented in Swagger + below |
-| Automated tests against real PostgreSQL | ✅ | `backend/test/*.e2e-spec.ts` (31 tests) + unit tests |
+| Automated tests against real PostgreSQL | ✅ | `backend/test/*.e2e-spec.ts` (32 tests) + unit tests |
 | Schema / migrations / seed | ✅ | `backend/prisma/schema.prisma`, `prisma/migrations/`, `prisma/seed.js` |
 | README, env example, setup/API instructions, duplicate-assignment explanation, AI disclosure, assumptions/limitations | ✅ | This document + `.env.example` files + `docs/api-examples.http` |
 | **Optional:** Redis caching | ✅ | Versioned cache for nearby provider discovery (`GET /providers/available`) |
@@ -144,7 +144,7 @@ serviceflow/
 │   │   ├── health/                       # GET /health
 │   │   ├── prisma/  redis/               # Prisma & Redis modules
 │   │   ├── app.module.ts  main.ts
-│   ├── test/                             # 3 e2e suites (31 tests) against real PostgreSQL
+│   ├── test/                             # 3 e2e suites (32 tests) against real PostgreSQL
 │   ├── docker-entrypoint.sh              # migrate deploy → seed → start API
 │   ├── Dockerfile  .env.example  .env.test.example
 │   └── package.json
@@ -265,7 +265,7 @@ Other scripts:
 | `backend/` | `npm run build` | Compile NestJS to `dist/` |
 | `backend/` | `npm run typecheck` | `tsc --noEmit` |
 | `backend/` | `npm test` | Unit tests (geo utilities) |
-| `backend/` | `npm run test:e2e` | Prepare test DB + run 31 e2e tests against real PostgreSQL |
+| `backend/` | `npm run test:e2e` | Prepare test DB + run 32 e2e tests against real PostgreSQL |
 | `backend/` | `npm run test:all` | Unit + e2e |
 | `frontend/` | `npm run typecheck` | `tsc --noEmit` |
 | `frontend/` | `npm run build` | Production bundle in `dist/` |
@@ -652,7 +652,7 @@ Every error response shares one shape (produced by `AllExceptionsFilter`):
 }
 ```
 
-Validation failures (`400`) add a `details` array of `{ field, message }` (unknown properties are rejected because `forbidNonWhitelisted` is enabled). Unexpected errors return a generic message without stack traces.
+Validation failures (`400`) add a `details` array of `{ field, message }` (unknown properties are rejected because `forbidNonWhitelisted` is enabled). Malformed JSON bodies return the same sanitised `VALIDATION_ERROR` envelope (with no parser internals and a valid `requestId`). Unexpected errors return a generic message without stack traces.
 
 | HTTP | `code` values | Meaning |
 | --- | --- | --- |
@@ -831,7 +831,7 @@ cp backend/.env.test.example backend/.env.test
 # 3. Run
 cd backend
 npm test          # 4 unit tests (geo utilities)
-npm run test:e2e  # creates/migrates serviceflow_test, then runs 31 e2e tests
+npm run test:e2e  # creates/migrates serviceflow_test, then runs 32 e2e tests
 ```
 
 Current results (verified locally against PostgreSQL 16 + Redis 7):
@@ -839,10 +839,10 @@ Current results (verified locally against PostgreSQL 16 + Redis 7):
 | Suite | Tests | Coverage |
 | --- | --- | --- |
 | `src/common/utils/geo.spec.ts` (unit) | 4 | Haversine distance, coordinate validation |
-| `test/app.e2e-spec.ts` | 11 | Login success/failure, validation, `/auth/me`, availability patch & RBAC, health, 404/401 envelopes |
+| `test/app.e2e-spec.ts` | 12 | Login success/failure, validation, `/auth/me`, availability patch & RBAC, health, 404/401 envelopes |
 | `test/requests.e2e-spec.ts` | 15 | Create/accept/complete/cancel success paths, invalid transitions, repeated complete/cancel, idempotent accept, wrong-role & unrelated-user access, listing scopes/pagination, detail privacy, nearby provider/request discovery + Redis cache invalidation |
 | `test/concurrency.e2e-spec.ts` | 5 | Simultaneous multi-provider accept, concurrent dual-accept by one provider, duplicate/concurrent retries, DB-level constraint bypass tests, simultaneous cancel/accept |
-| **Total** | **35** | **31 e2e + 4 unit - all passing** |
+| **Total** | **36** | **32 e2e + 4 unit - all passing** |
 
 Test design highlights:
 
@@ -909,7 +909,7 @@ Test design highlights:
 In line with the assessment's request for transparency: **this submission was built with the assistance of an AI coding agent (OpenCode)** for architecture planning, code generation (backend, frontend, tests, Docker configuration, and documentation), and verification support. All requirements were mapped to concrete code, and the result was exercised against a real running stack:
 
 - `npm run build` and `npm run typecheck` (backend and frontend),
-- unit tests + 31 end-to-end tests against PostgreSQL 16 and Redis 7,
+- unit tests + 32 end-to-end tests against PostgreSQL 16 and Redis 7,
 - full `docker compose up --build` with live HTTP, WebSocket, and Swagger checks,
 - real-browser smoke tests of both dashboards.
 

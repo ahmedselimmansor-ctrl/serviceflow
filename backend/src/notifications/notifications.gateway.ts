@@ -1,4 +1,4 @@
-import { Logger, OnModuleDestroy } from '@nestjs/common';
+import { Logger, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -13,7 +13,7 @@ import { createAdapter } from '@socket.io/redis-adapter';
 import Redis from 'ioredis';
 import { Server, Socket } from 'socket.io';
 import { JwtPayload } from '../common/interfaces/authenticated-user.interface';
-import { getAllowedOrigins } from '../common/utils/cors';
+import { isOriginAllowed } from '../common/utils/cors';
 import { PrismaService } from '../prisma/prisma.service';
 import type { ServiceRequestView } from '../requests/request.serializer';
 
@@ -35,11 +35,18 @@ const userRoom = (userId: string) => `user:${userId}`;
  * "feed changed" signal and must refetch through role-scoped REST endpoints.
  */
 @WebSocketGateway({
-  cors: { origin: getAllowedOrigins(), credentials: true },
+  cors: {
+    // Resolve at handshake time (not module import time) so CORS_ORIGINS from
+    // a local .env file is honoured after ConfigModule has loaded it.
+    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+      callback(null, isOriginAllowed(origin));
+    },
+    credentials: true,
+  },
   transports: ['websocket', 'polling'],
 })
 export class NotificationsGateway
-  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnApplicationShutdown
 {
   @WebSocketServer()
   server: Server;
@@ -86,21 +93,23 @@ export class NotificationsGateway
   private async setupRedisAdapter(server: Server): Promise<void> {
     const shouldUseAdapter = this.config.get<boolean>('WS_REDIS_ADAPTER', true);
     if (!shouldUseAdapter) {
-      this.logger.log('Socket.IO Redis adapter disabled — single-instance WebSocket mode.');
+      this.logger.log('Socket.IO Redis adapter disabled - single-instance WebSocket mode.');
       return;
     }
 
+    let pubClient: Redis | undefined;
+    let subClient: Redis | undefined;
     try {
       const url = this.config.getOrThrow<string>('REDIS_URL');
-      const pubClient = new Redis(url, { maxRetriesPerRequest: null });
-      const subClient = pubClient.duplicate();
+      pubClient = new Redis(url, { maxRetriesPerRequest: null });
+      subClient = pubClient.duplicate();
       let lastErrorLogAt = 0;
       const logRedisError = (label: string) => (error: Error) => {
         const now = Date.now();
         if (now - lastErrorLogAt > 10_000) {
           lastErrorLogAt = now;
           this.logger.warn(
-            `${label} Redis error — real-time fan-out resumes automatically when Redis recovers (${error.message}).`,
+            `${label} Redis error - real-time fan-out resumes automatically when Redis recovers (${error.message}).`,
           );
         }
       };
@@ -111,6 +120,8 @@ export class NotificationsGateway
       server.adapter(createAdapter(pubClient, subClient));
       this.adapterClients = [pubClient, subClient];
     } catch (error) {
+      pubClient?.disconnect();
+      subClient?.disconnect();
       this.logger.warn(
         `Could not initialise Socket.IO Redis adapter; continuing single-instance (${(error as Error).message}).`,
       );
@@ -194,7 +205,12 @@ export class NotificationsGateway
     });
   }
 
-  onModuleDestroy(): void {
+  /**
+   * Runs after Nest's dispose() has closed the Socket.IO server and its Redis
+   * adapter (which unsubscribes using these clients). Disconnecting earlier
+   * causes RedisAdapter.close() to reject with "Connection is closed".
+   */
+  onApplicationShutdown(): void {
     for (const client of this.adapterClients) {
       client.disconnect();
     }

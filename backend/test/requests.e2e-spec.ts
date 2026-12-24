@@ -144,7 +144,12 @@ describe('Service requests: creation, scoping, access control & lifecycle (e2e)'
         .send({ pickupLatitude: 30, pickupLongitude: 31 })
         .expect(400);
       expect(missing.body.code).toBe('VALIDATION_ERROR');
-      expect(Array.isArray(missing.body.details)).toBe(true);
+      expect(missing.body.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: 'destinationLatitude', message: expect.any(String) }),
+          expect.objectContaining({ field: 'destinationLongitude', message: expect.any(String) }),
+        ]),
+      );
 
       const outOfRange = await request(server())
         .post('/requests')
