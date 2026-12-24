@@ -913,8 +913,6 @@ In line with the assessment's request for transparency: **this submission was bu
 - full `docker compose up --build` with live HTTP, WebSocket, and Swagger checks,
 - real-browser smoke tests of both dashboards.
 
-The candidate should review the code and be ready to explain and extend it.
-
 ---
 
 ## Submission notes
