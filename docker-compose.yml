@@ -34,6 +34,33 @@ services:
       retries: 12
       start_period: 3s
 
+  pgadmin:
+    image: dpage/pgadmin4:9.20
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: "${PGADMIN_DEFAULT_EMAIL:-admin@serviceflow.dev}"
+      PGADMIN_DEFAULT_PASSWORD: "${PGADMIN_DEFAULT_PASSWORD:-ServiceFlow@Admin123!}"
+      PGADMIN_DISABLE_POSTFIX: "1"
+      PGADMIN_CONFIG_MAIL_SERVER: "None"
+      PGADMIN_SERVER_JSON_FILE: "/pgadmin4/servers.json"
+      PGADMIN_REPLACE_SERVERS_ON_STARTUP: "True"
+      PGPASS_FILE: "/pgadmin4/pgpass"
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+      - ./docker/pgadmin/pgpass:/pgadmin4/pgpass:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:80/misc/ping | grep -q PING"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
   api:
     build:
       context: ./backend
@@ -102,3 +129,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  pgadmin_data:

@@ -8,7 +8,7 @@ The repository contains:
 
 - **Backend** — NestJS 11 + TypeScript + PostgreSQL 16 + Prisma + Redis 7 + Socket.IO + Swagger + structured logging.
 - **Frontend** — React 19 + Vite + TypeScript + Tailwind CSS dashboard for both roles (bonus: a UI was not required by the brief).
-- **Infrastructure** — one-command `docker compose up --build` with PostgreSQL, Redis, API and Nginx-served web app.
+- **Infrastructure** — one-command `docker compose up --build` with PostgreSQL, Redis, pgAdmin, API and Nginx-served web app.
 - **Automated tests** — unit tests plus 31 end-to-end tests running against a **real PostgreSQL** instance (including true concurrent accept races), plus a real-browser smoke test of the UI.
 
 ---
@@ -66,7 +66,8 @@ The repository contains:
 | **Optional:** Redis caching | ✅ | Versioned cache for nearby provider discovery (`GET /providers/available`) |
 | **Optional:** WebSocket notifications | ✅ | Authenticated Socket.IO gateway with rooms and Redis adapter |
 | **Optional:** Geolocation discovery | ✅ | Haversine SQL queries for providers and pending requests |
-| **Optional:** Docker / Compose | ✅ | `docker-compose.yml` runs db + redis + api + web with health checks |
+| **Optional:** Docker / Compose | ✅ | `docker-compose.yml` runs db + redis + pgadmin + api + web with health checks |
+| **Bonus:** Database UI | ✅ | pgAdmin 4 at `http://localhost:5050`, pre-loaded with the `ServiceFlow PostgreSQL` server |
 | **Optional:** Swagger / OpenAPI | ✅ | Interactive docs at `/docs`, JSON at `/docs-json`, static copy in `docs/openapi.json` |
 | **Optional:** Structured logging | ✅ | `nestjs-pino` JSON logs with request IDs, latency, status, user-aware error logs |
 | **Bonus:** Frontend UI | ✅ | Polished React dashboard for customers and providers at `http://localhost:8080` |
@@ -86,6 +87,7 @@ flowchart LR
         API[NestJS API<br/>:3000]
         DB[(PostgreSQL 16<br/>:5432)]
         REDIS[(Redis 7<br/>:6379)]
+        PGA[pgAdmin 4<br/>:5050]
     end
 
     UI -->|HTTP + WebSocket| WEB
@@ -94,6 +96,7 @@ flowchart LR
     WEB -->|/docs| API
     API -->|Prisma + row locks| DB
     API -->|cache · cache version · Socket.IO pub/sub| REDIS
+    PGA -->|admin UI · SQL| DB
 ```
 
 - **Single source of truth:** PostgreSQL. Redis is only a cache and the Socket.IO fan-out bus; if Redis is down, REST correctness is unaffected (cache misses fall back to SQL and `/health` reports `degraded`).
@@ -118,7 +121,7 @@ flowchart LR
 | Hardening | `helmet`, `@nestjs/throttler` (global + stricter login limit), CORS allow-list |
 | Tests | Jest (unit), Jest + Supertest + real PostgreSQL + Redis (e2e) |
 | Frontend | React 19, Vite 6, TypeScript, Tailwind CSS 3.4, TanStack Query 5, `socket.io-client`, `lucide-react` |
-| Infrastructure | Docker multi-stage builds, Docker Compose, Nginx |
+| Infrastructure | Docker multi-stage builds, Docker Compose, Nginx, pgAdmin 4 (database UI) |
 
 ---
 
@@ -158,7 +161,11 @@ serviceflow/
 │   ├── api-examples.http                 # Ready-to-run HTTP requests (VS Code REST Client / JetBrains)
 │   ├── openapi.json                      # Exported OpenAPI document (same as GET /docs-json)
 │   └── screenshots/                      # UI screenshots
-├── docker-compose.yml                    # db, redis, api, web
+├── docker/
+│   └── pgadmin/
+│       ├── servers.json                  # Pre-loaded "ServiceFlow PostgreSQL" server (db:5432)
+│       └── pgpass                        # Local demo password file for the pre-loaded server
+├── docker-compose.yml                    # db, redis, pgadmin, api, web
 ├── .env.example                          # Compose environment template
 └── README.md
 ```
@@ -173,7 +180,7 @@ serviceflow/
 # 1. Prepare environment (defaults work out of the box for local demo)
 cp .env.example .env
 
-# 2. Build and start PostgreSQL, Redis, API and Web
+# 2. Build and start PostgreSQL, Redis, pgAdmin, API and Web
 docker compose up -d --build
 
 # 3. Wait for health checks to pass
@@ -188,6 +195,9 @@ docker compose ps
 | Health | http://localhost:8080/api/health | Checks PostgreSQL and Redis |
 | PostgreSQL | `localhost:5432` | `serviceflow` / `serviceflow_local_password` |
 | Redis | `localhost:6379` | Internal Compose network uses `redis:6379` |
+| pgAdmin | http://localhost:5050 | Login `admin@serviceflow.dev` / `ServiceFlow@Admin123!` (local demo) |
+
+**pgAdmin:** the container is pre-configured with the **ServiceFlow PostgreSQL** server (`Host: db`, `Port: 5432`, `Database: serviceflow`, `User: serviceflow`). The password is supplied automatically from `docker/pgadmin/pgpass` through the `.pgpass` connection parameter, so the server connects with no password prompt. After logging in, expand **Servers → ServiceFlow PostgreSQL → Databases → serviceflow → Schemas → public → Tables** to browse `users` and `service_requests`, or open the **Query Tool** to run SQL. `servers.json` is re-applied on every pgAdmin start (`PGADMIN_REPLACE_SERVERS_ON_STARTUP=True`). The `servers.json` and `pgpass` files contain the default local demo values — if you change `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` in `.env`, update those two files as well (or add/edit the server in the pgAdmin UI).
 
 On startup the `api` container automatically runs `prisma migrate deploy`, then the idempotent seed (`prisma/seed.js`), then starts the API. No manual database setup is required.
 
@@ -198,6 +208,7 @@ POSTGRES_PORT=5432
 REDIS_PORT=6380
 API_PORT=3000
 WEB_PORT=8080
+PGADMIN_PORT=5050
 ```
 
 The Redis host port is only for host tooling/tests; containers always talk to `redis:6379` internally.
@@ -207,8 +218,9 @@ Useful commands:
 ```bash
 docker compose logs -f api        # follow structured API logs
 docker compose ps                 # container health
+docker compose up -d pgadmin      # start only pgAdmin (e.g. after adding it to a running stack)
 docker compose down               # stop (keeps data volumes)
-docker compose down -v            # stop and wipe database + Redis data
+docker compose down -v            # stop and wipe database, Redis and pgAdmin data
 ```
 
 > Demo credentials and the default `JWT_SECRET` in `.env.example` are **local/demo values only**. Replace them before any real deployment.
@@ -291,7 +303,9 @@ Seed behaviour:
 | `REDIS_PORT` | `6379` | Host port mapped to Redis |
 | `API_PORT` | `3000` | Host port mapped to the API |
 | `WEB_PORT` | `8080` | Host port mapped to Nginx |
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `serviceflow` / `serviceflow_local_password` / `serviceflow` | Database credentials |
+| `PGADMIN_PORT` | `5050` | Host port mapped to pgAdmin |
+| `PGADMIN_DEFAULT_EMAIL` / `PGADMIN_DEFAULT_PASSWORD` | `admin@serviceflow.dev` / `ServiceFlow@Admin123!` | pgAdmin web UI login (local demo values) |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `serviceflow` / `serviceflow_local_password` / `serviceflow` | Database credentials (also referenced by `docker/pgadmin/servers.json` + `pgpass`) |
 | `JWT_SECRET` | local demo value | At least 16 characters; override in production |
 | `JWT_EXPIRES_IN` | `1h` | Access token lifetime |
 | `CORS_ORIGINS` | `http://localhost:8080,http://localhost:5173` | Comma-separated allowed browser origins |
