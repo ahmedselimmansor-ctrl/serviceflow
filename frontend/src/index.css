@@ -1,0 +1,93 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+    font-feature-settings: 'ss01' on, 'cv11' on;
+  }
+
+  ::selection {
+    @apply bg-brand-200 text-ink;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-paper;
+  }
+
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+}
+
+@layer components {
+  .field-input {
+    @apply w-full rounded-xl border border-ink/10 bg-white px-3.5 py-2.5 text-sm font-medium text-ink shadow-sm transition placeholder:font-normal placeholder:text-ink/35 hover:border-ink/20 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10 disabled:cursor-not-allowed disabled:bg-mist/60 disabled:text-ink/45;
+  }
+
+  .field-input-invalid {
+    @apply border-rose-300 bg-rose-50/30 hover:border-rose-400 focus:border-rose-500 focus:ring-rose-500/10;
+  }
+
+  .surface-card {
+    @apply rounded-3xl border border-ink/[0.07] bg-white shadow-card;
+  }
+
+  .eyebrow {
+    @apply text-[10px] font-bold uppercase tracking-[0.18em] text-ink/45;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer utilities {
+  .route-dash {
+    animation: dash-move 1.15s linear infinite;
+  }
+
+  .bg-dot-grid {
+    background-image: radial-gradient(rgba(23, 28, 35, 0.12) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+}
+
+/* Slim, unobtrusive scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(23, 28, 35, 0.16);
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(23, 28, 35, 0.28);
+  background-clip: content-box;
+  border: 3px solid transparent;
+}

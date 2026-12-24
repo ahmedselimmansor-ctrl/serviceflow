@@ -1,0 +1,1625 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "description": "Returns a signed JWT access token. Demo accounts are created by the seed script (see README).",
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed body or invalid fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid email or password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Login rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Authenticate a seeded test user",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUserDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the currently authenticated user",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/providers/me/availability": {
+      "patch": {
+        "description": "Sets the authenticated provider to AVAILABLE or UNAVAILABLE. Optionally records the provider current coordinates (both latitude and longitude together) for nearby discovery. Only AVAILABLE providers can accept requests; changing availability invalidates provider discovery caches.",
+        "operationId": "ProvidersController_updateMyAvailability",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAvailabilityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderProfileDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not a provider.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update my availability (provider only)",
+        "tags": [
+          "Providers"
+        ]
+      }
+    },
+    "/providers/available": {
+      "get": {
+        "description": "Returns AVAILABLE providers within radiusKm of (lat, lng), sorted by great-circle distance. Results are cached in Redis for a short TTL and invalidated whenever a provider changes availability or location.",
+        "operationId": "ProvidersController_discoverAvailableProviders",
+        "parameters": [
+          {
+            "name": "lat",
+            "required": true,
+            "in": "query",
+            "description": "Search origin latitude.",
+            "schema": {
+              "minimum": -90,
+              "maximum": 90,
+              "example": 30.06,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": true,
+            "in": "query",
+            "description": "Search origin longitude.",
+            "schema": {
+              "minimum": -180,
+              "maximum": 180,
+              "example": 31.22,
+              "type": "number"
+            }
+          },
+          {
+            "name": "radiusKm",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0.1,
+              "maximum": 200,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "example": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailableProvidersResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Discover available providers near a coordinate",
+        "tags": [
+          "Providers"
+        ]
+      }
+    },
+    "/requests": {
+      "post": {
+        "description": "Creates a PENDING request owned by the authenticated customer. The assigned provider is initially empty.",
+        "operationId": "RequestsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateServiceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Request created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceRequestDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not a customer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a service request (customer only)",
+        "tags": [
+          "Requests"
+        ]
+      },
+      "get": {
+        "description": "Customers receive only their own requests. Providers receive their assigned requests plus unassigned PENDING requests; use scope=assigned or scope=eligible to narrow the provider view. Supports status filtering and pagination.",
+        "operationId": "RequestsController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Filter by request status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "ACCEPTED",
+                "COMPLETED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "description": "Provider-only view: all (own assigned + unassigned pending), assigned (own only), eligible (unassigned pending only). Ignored for customers, who always see only their own requests.",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "all",
+                "assigned",
+                "eligible"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceRequestListResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List authorized or eligible requests",
+        "tags": [
+          "Requests"
+        ]
+      }
+    },
+    "/requests/available": {
+      "get": {
+        "description": "Returns unassigned PENDING requests within radiusKm of (lat, lng), ordered by great-circle distance to pickup. The list is read live from PostgreSQL so newly accepted/cancelled requests are never returned.",
+        "operationId": "RequestsController_findAvailableNearby",
+        "parameters": [
+          {
+            "name": "lat",
+            "required": true,
+            "in": "query",
+            "description": "Provider current latitude.",
+            "schema": {
+              "minimum": -90,
+              "maximum": 90,
+              "example": 30.0444,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": true,
+            "in": "query",
+            "description": "Provider current longitude.",
+            "schema": {
+              "minimum": -180,
+              "maximum": 180,
+              "example": 31.2357,
+              "type": "number"
+            }
+          },
+          {
+            "name": "radiusKm",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0.1,
+              "maximum": 200,
+              "default": 30,
+              "example": 30,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NearbyRequestsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not a provider.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Discover nearby pending requests (provider only)",
+        "tags": [
+          "Requests"
+        ]
+      }
+    },
+    "/requests/{id}": {
+      "get": {
+        "description": "Accessible to the customer who owns the request, the provider assigned to it, or any provider while it is PENDING and unassigned. Other users receive 403.",
+        "operationId": "RequestsController_getById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceRequestDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed UUID or invalid query.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unrelated user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a single service request",
+        "tags": [
+          "Requests"
+        ]
+      }
+    },
+    "/requests/{id}/accept": {
+      "post": {
+        "description": "Atomically assigns a PENDING request to an AVAILABLE provider. Exactly one concurrent caller succeeds. A provider with another ACCEPTED request receives 409 PROVIDER_HAS_ACTIVE_REQUEST. A repeated accept by the already-assigned provider is idempotent and returns the same request with 200.",
+        "operationId": "RequestsController_accept",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request accepted (or already accepted by this provider).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceRequestDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not a provider.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REQUEST_ALREADY_ACCEPTED, PROVIDER_UNAVAILABLE, PROVIDER_HAS_ACTIVE_REQUEST, or INVALID_STATUS_TRANSITION.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Accept a pending request (provider only)",
+        "tags": [
+          "Requests"
+        ]
+      }
+    },
+    "/requests/{id}/complete": {
+      "post": {
+        "description": "Transitions ACCEPTED -> COMPLETED. Only the provider currently assigned to the request may complete it; any other status transition is rejected with 409.",
+        "operationId": "RequestsController_complete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceRequestDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not the assigned provider.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATUS_TRANSITION.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Complete an accepted request (assigned provider only)",
+        "tags": [
+          "Requests"
+        ]
+      }
+    },
+    "/requests/{id}/cancel": {
+      "post": {
+        "description": "Transitions PENDING -> CANCELLED. Only the customer who created the request may cancel it, and only while it is PENDING; accepted or completed requests cannot be cancelled.",
+        "operationId": "RequestsController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceRequestDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not the requesting customer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATUS_TRANSITION.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel a pending request (requesting customer only)",
+        "tags": [
+          "Requests"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "description": "Verifies PostgreSQL connectivity (required) and Redis connectivity (optional cache/WS adapter; reported as degraded when down). Returns 503 only when the database is unreachable.",
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "status": "ok",
+                    "checks": {
+                      "database": "up",
+                      "redis": "up"
+                    },
+                    "uptimeSeconds": 42,
+                    "timestamp": "2026-12-23T12:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "status": "error",
+                    "checks": {
+                      "database": "down",
+                      "redis": "up"
+                    },
+                    "uptimeSeconds": 42,
+                    "timestamp": "2026-12-23T12:00:00.000Z"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Liveness / dependency health check",
+        "tags": [
+          "Health"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "ServiceFlow API",
+    "description": "Backend API for **ServiceFlow** — a service request and assignment platform.\n\n### Roles\n- **CUSTOMER** — creates requests, lists/cancels their own pending requests.\n- **PROVIDER** — manages availability, discovers eligible work, accepts and completes requests.\n\n### Authentication\nCall `POST /auth/login` with a seeded demo account, then click **Authorize** and paste the JWT.\n\n### Error envelope\nEvery error uses the same shape: `{ success: false, statusCode, error, code, message, details?, path, method, requestId, timestamp }`.\n\n### Assignment guarantees\nConcurrent accepts are arbitrated by PostgreSQL row locks, a conditional UPDATE, and a partial unique index that allows at most one ACCEPTED request per provider.",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "Auth",
+      "description": "Login and current user"
+    },
+    {
+      "name": "Providers",
+      "description": "Availability management and nearby provider discovery"
+    },
+    {
+      "name": "Requests",
+      "description": "Service request creation, listing and lifecycle transitions"
+    },
+    {
+      "name": "Health",
+      "description": "Dependency health checks"
+    }
+  ],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http",
+        "description": "JWT access token from /auth/login"
+      }
+    },
+    "schemas": {
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "customer@demo.test",
+            "description": "Seeded demo account email."
+          },
+          "password": {
+            "type": "string",
+            "example": "Customer@123!",
+            "maxLength": 72
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "AuthUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "example": "customer@demo.test"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Mariam Hassan"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "PROVIDER"
+            ],
+            "example": "CUSTOMER"
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "UNAVAILABLE"
+            ],
+            "example": "UNAVAILABLE"
+          },
+          "currentLatitude": {
+            "type": "object",
+            "example": null,
+            "nullable": true
+          },
+          "currentLongitude": {
+            "type": "object",
+            "example": null,
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-23T12:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-12-23T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "fullName",
+          "role",
+          "availability",
+          "currentLatitude",
+          "currentLongitude",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "LoginResponseDto": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          },
+          "tokenType": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "expiresIn": {
+            "type": "number",
+            "example": 3600,
+            "description": "Token lifetime in seconds."
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthUserDto"
+          }
+        },
+        "required": [
+          "accessToken",
+          "tokenType",
+          "expiresIn",
+          "user"
+        ]
+      },
+      "ErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "statusCode": {
+            "type": "number",
+            "example": 409
+          },
+          "error": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "code": {
+            "type": "string",
+            "example": "REQUEST_ALREADY_ACCEPTED",
+            "description": "Stable machine-readable error code."
+          },
+          "message": {
+            "type": "string",
+            "example": "This request has already been accepted by another provider."
+          },
+          "details": {
+            "type": "object",
+            "description": "Field-level details, typically present for VALIDATION_ERROR.",
+            "example": [
+              {
+                "field": "pickupLatitude",
+                "message": "pickupLatitude must not be greater than 90"
+              }
+            ]
+          },
+          "path": {
+            "type": "string",
+            "example": "/requests/7f4a9d51-2c1c-4c4d-8e7f-3a25f9e8b101/accept"
+          },
+          "method": {
+            "type": "string",
+            "example": "POST"
+          },
+          "requestId": {
+            "type": "object",
+            "example": "0f8a1c2e-5b6d-4a7e-9c1f-2d3e4f5a6b7c",
+            "nullable": true
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-12-23T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "error",
+          "code",
+          "message",
+          "path",
+          "method",
+          "requestId",
+          "timestamp"
+        ]
+      },
+      "UpdateAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "availability": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "UNAVAILABLE"
+            ],
+            "example": "AVAILABLE",
+            "description": "Only AVAILABLE providers may accept pending requests."
+          },
+          "latitude": {
+            "type": "number",
+            "example": 30.0444,
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Optional provider latitude. Must be supplied together with longitude."
+          },
+          "longitude": {
+            "type": "number",
+            "example": 31.2357,
+            "minimum": -180,
+            "maximum": 180,
+            "description": "Optional provider longitude. Must be supplied together with latitude."
+          }
+        },
+        "required": [
+          "availability"
+        ]
+      },
+      "ProviderProfileDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "example": "provider1@demo.test"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Omar Khaled"
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "UNAVAILABLE"
+            ],
+            "example": "AVAILABLE"
+          },
+          "currentLatitude": {
+            "type": "object",
+            "example": 30.0444,
+            "nullable": true
+          },
+          "currentLongitude": {
+            "type": "object",
+            "example": 31.2357,
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-12-23T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "fullName",
+          "availability",
+          "currentLatitude",
+          "currentLongitude",
+          "updatedAt"
+        ]
+      },
+      "AvailableProviderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Omar Khaled"
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "UNAVAILABLE"
+            ],
+            "example": "AVAILABLE"
+          },
+          "currentLatitude": {
+            "type": "object",
+            "example": 30.0444,
+            "nullable": true
+          },
+          "currentLongitude": {
+            "type": "object",
+            "example": 31.2357,
+            "nullable": true
+          },
+          "distanceKm": {
+            "type": "number",
+            "example": 2.31,
+            "description": "Great-circle distance from the search origin in kilometres."
+          }
+        },
+        "required": [
+          "id",
+          "fullName",
+          "availability",
+          "currentLatitude",
+          "currentLongitude",
+          "distanceKm"
+        ]
+      },
+      "AvailableProvidersMetaDto": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "example": 30.06
+          },
+          "longitude": {
+            "type": "number",
+            "example": 31.22
+          },
+          "radiusKm": {
+            "type": "number",
+            "example": 20
+          },
+          "limit": {
+            "type": "number",
+            "example": 10
+          },
+          "count": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "radiusKm",
+          "limit",
+          "count"
+        ]
+      },
+      "AvailableProvidersResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailableProviderDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AvailableProvidersMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "CreateServiceRequestDto": {
+        "type": "object",
+        "properties": {
+          "pickupLatitude": {
+            "type": "number",
+            "example": 30.06,
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Pickup latitude (WGS84)."
+          },
+          "pickupLongitude": {
+            "type": "number",
+            "example": 31.22,
+            "minimum": -180,
+            "maximum": 180,
+            "description": "Pickup longitude (WGS84)."
+          },
+          "pickupLabel": {
+            "type": "string",
+            "example": "Zamalek, Cairo",
+            "maxLength": 160
+          },
+          "destinationLatitude": {
+            "type": "number",
+            "example": 29.96,
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Destination latitude (WGS84)."
+          },
+          "destinationLongitude": {
+            "type": "number",
+            "example": 31.26,
+            "minimum": -180,
+            "maximum": 180,
+            "description": "Destination longitude (WGS84)."
+          },
+          "destinationLabel": {
+            "type": "string",
+            "example": "Maadi, Cairo",
+            "maxLength": 160
+          },
+          "notes": {
+            "type": "string",
+            "example": "Two sealed boxes. Please call on arrival at the pickup gate.",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "pickupLatitude",
+          "pickupLongitude",
+          "destinationLatitude",
+          "destinationLongitude"
+        ]
+      },
+      "RequestPartyDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Mariam Hassan"
+          }
+        },
+        "required": [
+          "id",
+          "fullName"
+        ]
+      },
+      "RequestLocationDto": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "example": 30.06
+          },
+          "longitude": {
+            "type": "number",
+            "example": 31.22
+          },
+          "label": {
+            "type": "object",
+            "example": "Zamalek, Cairo",
+            "nullable": true
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "label"
+        ]
+      },
+      "ServiceRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Unique request ID."
+          },
+          "reference": {
+            "type": "string",
+            "example": "SR-7F4A9D51",
+            "description": "Human-friendly unique reference."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "COMPLETED",
+              "CANCELLED"
+            ],
+            "example": "PENDING"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/RequestPartyDto"
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/RequestLocationDto"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/RequestLocationDto"
+          },
+          "notes": {
+            "type": "object",
+            "example": "Two sealed boxes.",
+            "nullable": true
+          },
+          "assignedProviderId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "example": null
+          },
+          "assignedProvider": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestPartyDto"
+              }
+            ]
+          },
+          "acceptedAt": {
+            "type": "object",
+            "example": null,
+            "nullable": true,
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "object",
+            "example": null,
+            "nullable": true,
+            "format": "date-time"
+          },
+          "cancelledAt": {
+            "type": "object",
+            "example": null,
+            "nullable": true,
+            "format": "date-time"
+          },
+          "version": {
+            "type": "number",
+            "example": 0,
+            "description": "Optimistic concurrency/version counter, incremented on each transition."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pickupDistanceKm": {
+            "type": "number",
+            "example": 4.82,
+            "description": "Distance from the provider search origin to pickup, only present in nearby-request discovery."
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "status",
+          "customerId",
+          "customer",
+          "pickup",
+          "destination",
+          "notes",
+          "assignedProviderId",
+          "assignedProvider",
+          "acceptedAt",
+          "completedAt",
+          "cancelledAt",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "RequestListMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 20
+          },
+          "total": {
+            "type": "number",
+            "example": 42
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 3
+          },
+          "scope": {
+            "type": "string",
+            "example": "all",
+            "description": "Effective visibility scope: own (customer), all, assigned or eligible (provider)."
+          }
+        },
+        "required": [
+          "page",
+          "limit",
+          "total",
+          "totalPages",
+          "scope"
+        ]
+      },
+      "ServiceRequestListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceRequestDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/RequestListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "NearbyRequestsMetaDto": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "example": 30.0444
+          },
+          "longitude": {
+            "type": "number",
+            "example": 31.2357
+          },
+          "radiusKm": {
+            "type": "number",
+            "example": 30
+          },
+          "limit": {
+            "type": "number",
+            "example": 20
+          },
+          "count": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "radiusKm",
+          "limit",
+          "count"
+        ]
+      },
+      "NearbyRequestsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceRequestDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/NearbyRequestsMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      }
+    }
+  }
+}

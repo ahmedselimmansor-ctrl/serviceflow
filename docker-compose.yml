@@ -1,0 +1,104 @@
+name: serviceflow
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:-serviceflow}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-serviceflow_local_password}"
+      POSTGRES_DB: "${POSTGRES_DB:-serviceflow}"
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-serviceflow} -d ${POSTGRES_DB:-serviceflow}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 3s
+
+  api:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: "production"
+      PORT: "3000"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-serviceflow}:${POSTGRES_PASSWORD:-serviceflow_local_password}@db:5432/${POSTGRES_DB:-serviceflow}?schema=public"
+      REDIS_URL: "redis://redis:6379"
+      JWT_SECRET: "${JWT_SECRET:-local-dev-only-change-me-4f8b2c1d9e7a6b5c}"
+      JWT_EXPIRES_IN: "${JWT_EXPIRES_IN:-1h}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}"
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+      LOG_PRETTY: "false"
+      GLOBAL_THROTTLE_LIMIT: "${GLOBAL_THROTTLE_LIMIT:-300}"
+      AUTH_THROTTLE_LIMIT: "${AUTH_THROTTLE_LIMIT:-20}"
+      THROTTLE_TTL_MS: "${THROTTLE_TTL_MS:-60000}"
+      CACHE_TTL_SECONDS: "${CACHE_TTL_SECONDS:-30}"
+      WS_REDIS_ADAPTER: "${WS_REDIS_ADAPTER:-true}"
+      RUN_MIGRATIONS: "${RUN_MIGRATIONS:-true}"
+      RUN_SEED: "${RUN_SEED:-true}"
+      SEED_CUSTOMER_EMAIL: "${SEED_CUSTOMER_EMAIL:-customer@demo.test}"
+      SEED_CUSTOMER_PASSWORD: "${SEED_CUSTOMER_PASSWORD:-Customer@123!}"
+      SEED_PROVIDER_EMAILS: "${SEED_PROVIDER_EMAILS:-provider1@demo.test,provider2@demo.test,provider3@demo.test}"
+      SEED_PROVIDER_PASSWORD: "${SEED_PROVIDER_PASSWORD:-Provider@123!}"
+      SEED_SAMPLE_REQUESTS: "${SEED_SAMPLE_REQUESTS:-true}"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-3000}:3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: "/api"
+        VITE_SOCKET_URL: ""
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1/healthz | grep -q ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  postgres_data:
+  redis_data:

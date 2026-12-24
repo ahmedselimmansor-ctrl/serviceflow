@@ -1,0 +1,379 @@
+# ServiceFlow API — runnable HTTP examples
+#
+# Works with the VS Code "REST Client" extension, JetBrains HTTP Client, or as
+# copy-paste curl reference. Start the stack first:
+#   docker compose up -d --build
+#
+# Flow: run the two login calls, paste the returned accessToken values into
+# @customerToken and @providerToken below, then execute the rest top to bottom.
+# Through the web container use @baseUrl = http://localhost:8080/api instead.
+
+@baseUrl = http://localhost:3000
+@customerEmail = customer@demo.test
+@customerPassword = Customer@123!
+@providerEmail = provider1@demo.test
+@providerPassword = Provider@123!
+@provider2Email = provider2@demo.test
+@provider3Email = provider3@demo.test
+@providerPasswordShared = Provider@123!
+
+# Paste tokens from the login responses below
+@customerToken = PASTE_CUSTOMER_ACCESS_TOKEN
+@providerToken = PASTE_PROVIDER1_ACCESS_TOKEN
+@provider2Token = PASTE_PROVIDER2_ACCESS_TOKEN
+@provider3Token = PASTE_PROVIDER3_ACCESS_TOKEN
+
+# Paste request ids created/accepted below
+@requestId = PASTE_REQUEST_ID
+
+### ---------------------------------------------------------------------------
+### Health
+### ---------------------------------------------------------------------------
+
+### Health check (200 ok; 503 only if PostgreSQL is down)
+GET {{baseUrl}}/health
+
+### ---------------------------------------------------------------------------
+### Auth
+### ---------------------------------------------------------------------------
+
+### Login as seeded customer — copy accessToken → @customerToken
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{customerEmail}}",
+  "password": "{{customerPassword}}"
+}
+
+### Login as seeded provider 1 (Omar, AVAILABLE) — copy accessToken → @providerToken
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{providerEmail}}",
+  "password": "{{providerPassword}}"
+}
+
+### Login as seeded provider 2 (Sara, AVAILABLE) — copy accessToken → @provider2Token
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{provider2Email}}",
+  "password": "{{providerPasswordShared}}"
+}
+
+### Login as seeded provider 3 (Youssef, UNAVAILABLE) — copy accessToken → @provider3Token
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{provider3Email}}",
+  "password": "{{providerPasswordShared}}"
+}
+
+### Login failure — 401 INVALID_CREDENTIALS
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@demo.test",
+  "password": "wrong-password"
+}
+
+### Current user
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{customerToken}}
+
+### Current user without token — 401 UNAUTHORIZED
+GET {{baseUrl}}/auth/me
+
+### ---------------------------------------------------------------------------
+### Providers: availability + geolocation discovery
+### ---------------------------------------------------------------------------
+
+### Provider 1: ensure AVAILABLE and update location (200)
+PATCH {{baseUrl}}/providers/me/availability
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "availability": "AVAILABLE",
+  "latitude": 30.0444,
+  "longitude": 31.2357
+}
+
+### Provider 1: go UNAVAILABLE (200) — then accepts fail with 409 PROVIDER_UNAVAILABLE
+PATCH {{baseUrl}}/providers/me/availability
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "availability": "UNAVAILABLE"
+}
+
+### Provider 1: back to AVAILABLE
+PATCH {{baseUrl}}/providers/me/availability
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "availability": "AVAILABLE",
+  "latitude": 30.0444,
+  "longitude": 31.2357
+}
+
+### Provider 3 (seeded UNAVAILABLE): publish location while unavailable (200)
+PATCH {{baseUrl}}/providers/me/availability
+Authorization: Bearer {{provider3Token}}
+Content-Type: application/json
+
+{
+  "availability": "UNAVAILABLE",
+  "latitude": 30.108,
+  "longitude": 31.31
+}
+
+### Availability as customer — 403 INSUFFICIENT_ROLE
+PATCH {{baseUrl}}/providers/me/availability
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "availability": "AVAILABLE"
+}
+
+### Invalid availability — 400 VALIDATION_ERROR
+PATCH {{baseUrl}}/providers/me/availability
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "availability": "BUSY"
+}
+
+### Only latitude without longitude — 400 VALIDATION_ERROR
+PATCH {{baseUrl}}/providers/me/availability
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "availability": "AVAILABLE",
+  "latitude": 30.0444
+}
+
+### Discover available providers near Downtown Cairo (200; Redis-cached, versioned invalidation)
+GET {{baseUrl}}/providers/available?lat=30.0444&lng=31.2357&radiusKm=25&limit=10
+Authorization: Bearer {{customerToken}}
+
+### Discover providers near a point far from Cairo (200, empty data)
+GET {{baseUrl}}/providers/available?lat=51.5074&lng=-0.1278&radiusKm=10
+Authorization: Bearer {{customerToken}}
+
+### Discover providers without auth — 401 UNAUTHORIZED
+GET {{baseUrl}}/providers/available?lat=30.0444&lng=31.2357
+
+### ---------------------------------------------------------------------------
+### Requests: create + list + detail
+### ---------------------------------------------------------------------------
+
+### Customer creates a request (201) — copy id → @requestId
+POST {{baseUrl}}/requests
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "pickupLatitude": 30.06,
+  "pickupLongitude": 31.22,
+  "pickupLabel": "Zamalek, Cairo",
+  "destinationLatitude": 29.96,
+  "destinationLongitude": 31.26,
+  "destinationLabel": "Maadi, Cairo",
+  "notes": "Two sealed boxes. Please call on arrival."
+}
+
+### Customer creates a request with minimal fields (201)
+POST {{baseUrl}}/requests
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "pickupLatitude": 30.0444,
+  "pickupLongitude": 31.2357,
+  "destinationLatitude": 30.0131,
+  "destinationLongitude": 31.2089
+}
+
+### Create request as provider — 403 INSUFFICIENT_ROLE
+POST {{baseUrl}}/requests
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "pickupLatitude": 30.06,
+  "pickupLongitude": 31.22,
+  "destinationLatitude": 29.96,
+  "destinationLongitude": 31.26
+}
+
+### Create request with invalid coordinates / identical endpoints — 400 VALIDATION_ERROR
+POST {{baseUrl}}/requests
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "pickupLatitude": 120,
+  "pickupLongitude": 31.22,
+  "destinationLatitude": 120,
+  "destinationLongitude": 31.22
+}
+
+### Create request with unknown extra field — 400 VALIDATION_ERROR (whitelist reject)
+POST {{baseUrl}}/requests
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "pickupLatitude": 30.06,
+  "pickupLongitude": 31.22,
+  "destinationLatitude": 29.96,
+  "destinationLongitude": 31.26,
+  "assignedProviderId": "00000000-0000-4000-8000-000000000000"
+}
+
+### Customer lists own requests (200; meta.scope = "own")
+GET {{baseUrl}}/requests?page=1&limit=20
+Authorization: Bearer {{customerToken}}
+
+### Customer filters own pending requests with pagination
+GET {{baseUrl}}/requests?status=PENDING&page=1&limit=5
+Authorization: Bearer {{customerToken}}
+
+### Provider lists visible requests (assigned + pending unassigned; meta.scope = "all")
+GET {{baseUrl}}/requests?page=1&limit=20
+Authorization: Bearer {{providerToken}}
+
+### Provider lists only own assigned requests
+GET {{baseUrl}}/requests?scope=assigned
+Authorization: Bearer {{providerToken}}
+
+### Provider lists only eligible pending requests
+GET {{baseUrl}}/requests?scope=eligible&limit=50
+Authorization: Bearer {{providerToken}}
+
+### Invalid status filter — 400 VALIDATION_ERROR
+GET {{baseUrl}}/requests?status=UNKNOWN
+Authorization: Bearer {{providerToken}}
+
+### Provider discovers pending requests near Downtown Cairo (200, includes pickupDistanceKm)
+GET {{baseUrl}}/requests/available?lat=30.0444&lng=31.2357&radiusKm=25&limit=20
+Authorization: Bearer {{providerToken}}
+
+### Nearby pending requests as customer — 403 INSUFFICIENT_ROLE
+GET {{baseUrl}}/requests/available?lat=30.0444&lng=31.2357
+Authorization: Bearer {{customerToken}}
+
+### Get request detail as owner (200)
+GET {{baseUrl}}/requests/{{requestId}}
+Authorization: Bearer {{customerToken}}
+
+### Get request detail as eligible provider while pending (200)
+GET {{baseUrl}}/requests/{{requestId}}
+Authorization: Bearer {{providerToken}}
+
+### Malformed request id — 400 VALIDATION_ERROR
+GET {{baseUrl}}/requests/not-a-uuid
+Authorization: Bearer {{customerToken}}
+
+### Unknown request id — 404 REQUEST_NOT_FOUND
+GET {{baseUrl}}/requests/00000000-0000-4000-8000-000000000000
+Authorization: Bearer {{customerToken}}
+
+### ---------------------------------------------------------------------------
+### Accept: race safety, idempotency, one active request per provider
+### ---------------------------------------------------------------------------
+
+### Provider 1 accepts the request (200) — copy acceptedAt and version
+POST {{baseUrl}}/requests/{{requestId}}/accept
+Authorization: Bearer {{providerToken}}
+
+### Repeated accept by the SAME provider — 200 idempotent (same acceptedAt / version)
+POST {{baseUrl}}/requests/{{requestId}}/accept
+Authorization: Bearer {{providerToken}}
+
+### Provider 2 tries to accept the already-accepted request — 409 REQUEST_ALREADY_ACCEPTED
+POST {{baseUrl}}/requests/{{requestId}}/accept
+Authorization: Bearer {{provider2Token}}
+
+### Provider 3 (UNAVAILABLE) accepts a fresh pending request — 409 PROVIDER_UNAVAILABLE
+# (create a new request first, then paste its id above)
+POST {{baseUrl}}/requests/{{requestId}}/accept
+Authorization: Bearer {{provider3Token}}
+
+### Customer tries to accept — 403 INSUFFICIENT_ROLE
+POST {{baseUrl}}/requests/{{requestId}}/accept
+Authorization: Bearer {{customerToken}}
+
+### Provider 1 tries to accept a second pending request while holding an active job
+### — 409 PROVIDER_HAS_ACTIVE_REQUEST (also enforced by partial unique index)
+# (create another pending request, paste its id above, run while above is ACCEPTED)
+POST {{baseUrl}}/requests/{{requestId}}/accept
+Authorization: Bearer {{providerToken}}
+
+### Concurrent race (shell, real parallelism): five accepts for one fresh PENDING id
+# for i in 1 2 3 4 5; do
+#   curl -s -o /dev/null -w "%{http_code}\n" -X POST "$BASE/requests/$ID/accept" \
+#     -H "Authorization: Bearer $TOKEN_i" &
+# done; wait
+# Expected: exactly one 200 and four 409 responses.
+
+### ---------------------------------------------------------------------------
+### Complete (assigned provider only)
+### ---------------------------------------------------------------------------
+
+### Assigned provider completes the accepted request (200)
+POST {{baseUrl}}/requests/{{requestId}}/complete
+Authorization: Bearer {{providerToken}}
+
+### Repeated complete — 409 INVALID_STATUS_TRANSITION
+POST {{baseUrl}}/requests/{{requestId}}/complete
+Authorization: Bearer {{providerToken}}
+
+### Provider 2 tries to complete provider 1's accepted request — 403 REQUEST_NOT_ASSIGNED_TO_YOU
+POST {{baseUrl}}/requests/{{requestId}}/complete
+Authorization: Bearer {{provider2Token}}
+
+### Customer tries to complete — 403 INSUFFICIENT_ROLE
+POST {{baseUrl}}/requests/{{requestId}}/complete
+Authorization: Bearer {{customerToken}}
+
+### ---------------------------------------------------------------------------
+### Cancel (requesting customer only, while PENDING)
+### ---------------------------------------------------------------------------
+
+### Customer cancels their own pending request (200)
+POST {{baseUrl}}/requests/{{requestId}}/cancel
+Authorization: Bearer {{customerToken}}
+
+### Repeated cancel — 409 INVALID_STATUS_TRANSITION
+POST {{baseUrl}}/requests/{{requestId}}/cancel
+Authorization: Bearer {{customerToken}}
+
+### Provider tries to cancel — 403 INSUFFICIENT_ROLE
+POST {{baseUrl}}/requests/{{requestId}}/cancel
+Authorization: Bearer {{providerToken}}
+
+### Cancel an already ACCEPTED request — 409 INVALID_STATUS_TRANSITION
+POST {{baseUrl}}/requests/{{requestId}}/cancel
+Authorization: Bearer {{customerToken}}
+
+### ---------------------------------------------------------------------------
+### Swagger / OpenAPI
+### ---------------------------------------------------------------------------
+
+### Swagger UI (HTML)
+GET {{baseUrl}}/docs
+
+### OpenAPI document (JSON)
+GET {{baseUrl}}/docs-json
