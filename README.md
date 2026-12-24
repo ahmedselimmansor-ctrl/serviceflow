@@ -1,15 +1,15 @@
-# ServiceFlow — Service Requests, Real-Time Assignment & Provider Discovery
+# ServiceFlow - Service Requests, Real-Time Assignment & Provider Discovery
 
 ServiceFlow is a full-stack service-request platform built for the **BE-ASMT-001 Backend Developer Technical Assessment**.
 
-Customers create location-aware requests. Available providers discover nearby work, accept a pending request, and complete it. Assignment is **race-safe at the database level**: when several providers tap *Accept* on the same request at the same instant, **exactly one** wins, and a provider can never hold more than **one active (ACCEPTED) request** — even if the HTTP layer is bypassed.
+Customers create location-aware requests. Available providers discover nearby work, accept a pending request, and complete it. Assignment is **race-safe at the database level**: when several providers tap *Accept* on the same request at the same instant, **exactly one** wins, and a provider can never hold more than **one active (ACCEPTED) request** - even if the HTTP layer is bypassed.
 
 The repository contains:
 
-- **Backend** — NestJS 11 + TypeScript + PostgreSQL 16 + Prisma + Redis 7 + Socket.IO + Swagger + structured logging.
-- **Frontend** — React 19 + Vite + TypeScript + Tailwind CSS dashboard for both roles (bonus: a UI was not required by the brief).
-- **Infrastructure** — one-command `docker compose up --build` with PostgreSQL, Redis, pgAdmin, API and Nginx-served web app.
-- **Automated tests** — unit tests plus 31 end-to-end tests running against a **real PostgreSQL** instance (including true concurrent accept races), plus a real-browser smoke test of the UI.
+- **Backend** - NestJS 11 + TypeScript + PostgreSQL 16 + Prisma + Redis 7 + Socket.IO + Swagger + structured logging.
+- **Frontend** - React 19 + Vite + TypeScript + Tailwind CSS dashboard for both roles (bonus: a UI was not required by the brief).
+- **Infrastructure** - one-command `docker compose up --build` with PostgreSQL, Redis, pgAdmin, API and Nginx-served web app.
+- **Automated tests** - unit tests plus 31 end-to-end tests running against a **real PostgreSQL** instance (including true concurrent accept races), plus a real-browser smoke test of the UI.
 
 ---
 
@@ -25,7 +25,7 @@ The repository contains:
 8. [Environment variables](#environment-variables)
 9. [API reference](#api-reference)
    - [Conventions](#conventions)
-   - [Required endpoints — examples](#required-endpoints--examples)
+   - [Required endpoints - examples](#required-endpoints---examples)
    - [Additional endpoints](#additional-endpoints)
    - [Request lifecycle & authorization matrix](#request-lifecycle--authorization-matrix)
    - [Error envelope & error codes](#error-envelope--error-codes)
@@ -174,7 +174,7 @@ serviceflow/
 
 ## Quick start (Docker Compose)
 
-**Prerequisites:** Docker Engine with Compose v2. Nothing else — Node and PostgreSQL are not needed on the host.
+**Prerequisites:** Docker Engine with Compose v2. Nothing else - Node and PostgreSQL are not needed on the host.
 
 ```bash
 # 1. Prepare environment (defaults work out of the box for local demo)
@@ -197,7 +197,7 @@ docker compose ps
 | Redis | `localhost:6379` | Internal Compose network uses `redis:6379` |
 | pgAdmin | http://localhost:5050 | Login `admin@serviceflow.dev` / `ServiceFlow@Admin123!` (local demo) |
 
-**pgAdmin:** the container is pre-configured with the **ServiceFlow PostgreSQL** server (`Host: db`, `Port: 5432`, `Database: serviceflow`, `User: serviceflow`). The password is supplied automatically from `docker/pgadmin/pgpass` through the `.pgpass` connection parameter, so the server connects with no password prompt. After logging in, expand **Servers → ServiceFlow PostgreSQL → Databases → serviceflow → Schemas → public → Tables** to browse `users` and `service_requests`, or open the **Query Tool** to run SQL. The server is imported from `docker/pgadmin/servers.json` and `pgpass` is copied into pgAdmin's storage on first start. If you change `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` in `.env` after pgAdmin has already initialized, edit the server in the pgAdmin UI — or update `servers.json` + `pgpass` and reset pgAdmin's data volume to re-import them:
+**pgAdmin:** the container is pre-configured with the **ServiceFlow PostgreSQL** server (`Host: db`, `Port: 5432`, `Database: serviceflow`, `User: serviceflow`). The password is supplied automatically from `docker/pgadmin/pgpass` through the `.pgpass` connection parameter, so the server connects with no password prompt. After logging in, expand **Servers → ServiceFlow PostgreSQL → Databases → serviceflow → Schemas → public → Tables** to browse `users` and `service_requests`, or open the **Query Tool** to run SQL. The server is imported from `docker/pgadmin/servers.json` and `pgpass` is copied into pgAdmin's storage on first start. If you change `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` in `.env` after pgAdmin has already initialized, edit the server in the pgAdmin UI - or update `servers.json` + `pgpass` and reset pgAdmin's data volume to re-import them:
 
 ```bash
 docker compose rm -sf pgadmin
@@ -293,7 +293,7 @@ Sample requests created once (skipped if they already exist):
 
 Seed behaviour:
 
-- Users are upserted with `update: {}` — restarting the API container never resets a provider's availability, location, or password.
+- Users are upserted with `update: {}` - restarting the API container never resets a provider's availability, location, or password.
 - Sample requests are created only if missing. Disable them with `SEED_SAMPLE_REQUESTS=false`.
 - Emails and passwords can be overridden via `SEED_*` environment variables (see `.env.example`).
 
@@ -346,7 +346,7 @@ Seed behaviour:
 
 ## API reference
 
-Base URL (local): `http://localhost:3000` — or through the web container: `http://localhost:8080/api`.
+Base URL (local): `http://localhost:3000` - or through the web container: `http://localhost:8080/api`.
 Interactive documentation: **`/docs`** (Swagger UI) and **`/docs-json`** (OpenAPI 3 JSON).
 
 ### Conventions
@@ -387,7 +387,7 @@ Interactive documentation: **`/docs`** (Swagger UI) and **`/docs-json`** (OpenAP
 
 Nearby discovery results add `pickupDistanceKm` (kilometres, 2 decimals, from the provider's search point to pickup).
 
-### Required endpoints — examples
+### Required endpoints - examples
 
 All examples use `curl`; a runnable collection is in [`docs/api-examples.http`](docs/api-examples.http).
 
@@ -422,7 +422,7 @@ curl -s -X POST http://localhost:3000/auth/login \
 }
 ```
 
-#### 2. `PATCH /providers/me/availability` — provider only
+#### 2. `PATCH /providers/me/availability` - provider only
 
 Set availability to `AVAILABLE` or `UNAVAILABLE` and optionally update the provider's coordinates (latitude and longitude must be supplied together). Changes take effect for accept checks immediately and bump the discovery cache version.
 
@@ -449,7 +449,7 @@ curl -s -X PATCH http://localhost:3000/providers/me/availability \
 
 Errors: `400 VALIDATION_ERROR` (bad enum, out-of-range coordinate, or only one of lat/lng), `401 UNAUTHORIZED`, `403 INSUFFICIENT_ROLE` for customers.
 
-#### 3. `POST /requests` — customer only
+#### 3. `POST /requests` - customer only
 
 Create a pending request. Pickup and destination coordinates are required (WGS84 bounds, endpoints must differ); labels and notes are optional trimmed strings. `assignedProviderId` is always `null` initially; `status` is `PENDING`.
 
@@ -468,9 +468,9 @@ curl -s -X POST http://localhost:3000/requests \
   }'
 ```
 
-`201 Created` — returns the request object with `status: "PENDING"`, `assignedProviderId: null`, `assignedProvider: null`, timestamps, and a generated `reference`.
+`201 Created` - returns the request object with `status: "PENDING"`, `assignedProviderId: null`, `assignedProvider: null`, timestamps, and a generated `reference`.
 
-#### 4. `GET /requests` — scoped listing
+#### 4. `GET /requests` - scoped listing
 
 Query parameters: `status` (`PENDING|ACCEPTED|COMPLETED|CANCELLED`), `scope` (`all|assigned|eligible`, providers only), `page`, `limit`.
 
@@ -497,7 +497,7 @@ curl -s "http://localhost:3000/requests" -H "Authorization: Bearer $PROVIDER_TOK
 }
 ```
 
-#### 5. `POST /requests/:id/accept` — provider only
+#### 5. `POST /requests/:id/accept` - provider only
 
 Accept a pending request. Success returns the updated request (`status: "ACCEPTED"`, `assignedProviderId` = caller, `assignedProvider`, `acceptedAt`).
 
@@ -506,7 +506,7 @@ curl -s -X POST http://localhost:3000/requests/$REQUEST_ID/accept \
   -H "Authorization: Bearer $PROVIDER_TOKEN"
 ```
 
-`200 OK` (also `200` on a retry by the **same** provider — idempotent, no duplicate assignment or timestamp change).
+`200 OK` (also `200` on a retry by the **same** provider - idempotent, no duplicate assignment or timestamp change).
 
 Failure modes:
 
@@ -520,7 +520,7 @@ Failure modes:
 | Request is `COMPLETED` or `CANCELLED` | 409 | `INVALID_STATUS_TRANSITION` |
 | Lost a race but the row is still pending (rare transient) | 409 | `REQUEST_NOT_AVAILABLE` |
 
-#### 6. `POST /requests/:id/complete` — assigned provider only
+#### 6. `POST /requests/:id/complete` - assigned provider only
 
 Moves an `ACCEPTED` request to `COMPLETED` and sets `completedAt`. Only the provider currently assigned to the request may complete it.
 
@@ -529,12 +529,12 @@ curl -s -X POST http://localhost:3000/requests/$REQUEST_ID/complete \
   -H "Authorization: Bearer $PROVIDER_TOKEN"
 ```
 
-- `200 OK` — updated request with `status: "COMPLETED"`, `completedAt` populated.
-- `403 REQUEST_NOT_ASSIGNED_TO_YOU` — another provider owns it (or it was never assigned); `403 INSUFFICIENT_ROLE` for customers.
+- `200 OK` - updated request with `status: "COMPLETED"`, `completedAt` populated.
+- `403 REQUEST_NOT_ASSIGNED_TO_YOU` - another provider owns it (or it was never assigned); `403 INSUFFICIENT_ROLE` for customers.
 - `404 REQUEST_NOT_FOUND`.
-- `409 INVALID_STATUS_TRANSITION` — request is `PENDING`, `CANCELLED`, or already `COMPLETED` (repeated completes do not succeed twice).
+- `409 INVALID_STATUS_TRANSITION` - request is `PENDING`, `CANCELLED`, or already `COMPLETED` (repeated completes do not succeed twice).
 
-#### 7. `POST /requests/:id/cancel` — requesting customer only, while pending
+#### 7. `POST /requests/:id/cancel` - requesting customer only, while pending
 
 Cancels a `PENDING` request and sets `cancelledAt`. Once accepted, a request can no longer be cancelled (the provider completes it).
 
@@ -543,10 +543,10 @@ curl -s -X POST http://localhost:3000/requests/$REQUEST_ID/cancel \
   -H "Authorization: Bearer $CUSTOMER_TOKEN"
 ```
 
-- `200 OK` — updated request with `status: "CANCELLED"`.
-- `403 REQUEST_ACCESS_DENIED` — a different customer (or role guard `403 INSUFFICIENT_ROLE` for providers).
+- `200 OK` - updated request with `status: "CANCELLED"`.
+- `403 REQUEST_ACCESS_DENIED` - a different customer (or role guard `403 INSUFFICIENT_ROLE` for providers).
 - `404 REQUEST_NOT_FOUND`.
-- `409 INVALID_STATUS_TRANSITION` — already `ACCEPTED` (including simultaneous accept race loser), `COMPLETED`, or `CANCELLED`.
+- `409 INVALID_STATUS_TRANSITION` - already `ACCEPTED` (including simultaneous accept race loser), `COMPLETED`, or `CANCELLED`.
 
 ### Additional endpoints
 
@@ -558,7 +558,7 @@ curl -s -X POST http://localhost:3000/requests/$REQUEST_ID/cancel \
 | `GET /requests/:id` | Customer owner, assigned provider, or any provider while `PENDING`/unassigned | Single request details; otherwise `403 REQUEST_ACCESS_DENIED` |
 | `GET /health` | Public | Dependency health: PostgreSQL required, Redis optional |
 
-**`GET /providers/available`** — params: `lat` (-90..90, required), `lng` (-180..180, required), `radiusKm` (0.1..200, default 20), `limit` (1..50, default 10).
+**`GET /providers/available`** - params: `lat` (-90..90, required), `lng` (-180..180, required), `radiusKm` (0.1..200, default 20), `limit` (1..50, default 10).
 
 ```bash
 curl -s "http://localhost:3000/providers/available?lat=30.0444&lng=31.2357&radiusKm=15&limit=5" \
@@ -581,7 +581,7 @@ curl -s "http://localhost:3000/providers/available?lat=30.0444&lng=31.2357&radiu
 }
 ```
 
-**`GET /requests/available`** — provider only; params: `lat`, `lng`, `radiusKm` (0.1..200, default 30), `limit` (1..50, default 20). Only returns `PENDING` requests with `assignedProviderId = null`, ranked by great-circle distance from the given point to pickup. Live data, not cached.
+**`GET /requests/available`** - provider only; params: `lat`, `lng`, `radiusKm` (0.1..200, default 30), `limit` (1..50, default 20). Only returns `PENDING` requests with `assignedProviderId = null`, ranked by great-circle distance from the given point to pickup. Live data, not cached.
 
 ```bash
 curl -s "http://localhost:3000/requests/available?lat=30.0444&lng=31.2357&radiusKm=25&limit=20" \
@@ -630,7 +630,7 @@ Returns `503` only when PostgreSQL is unreachable. When Redis is down the status
 | `POST /requests/:id/accept` | 403 `INSUFFICIENT_ROLE` | 403 `INSUFFICIENT_ROLE` | Idempotent 200 if `ACCEPTED` by them; 409 if terminal | 409 `REQUEST_ALREADY_ACCEPTED` once taken | 409 `PROVIDER_UNAVAILABLE` |
 | `POST /requests/:id/complete` | 403 `INSUFFICIENT_ROLE` | 403 `INSUFFICIENT_ROLE` | ✅ if `ACCEPTED` & assigned; else 409 | 403 `REQUEST_NOT_ASSIGNED_TO_YOU` if another provider owns it; else 409 | 403 `REQUEST_NOT_ASSIGNED_TO_YOU` / 409 |
 | `POST /requests/:id/cancel` | ✅ if `PENDING`; else 409 | 403 `REQUEST_ACCESS_DENIED` | 403 `INSUFFICIENT_ROLE` | 403 `INSUFFICIENT_ROLE` | 403 `INSUFFICIENT_ROLE` |
-| `PATCH /providers/me/availability` | 403 `INSUFFICIENT_ROLE` | — | ✅ | ✅ | ✅ |
+| `PATCH /providers/me/availability` | 403 `INSUFFICIENT_ROLE` | - | ✅ | ✅ | ✅ |
 
 Role-level denials are enforced by `JwtAuthGuard` (401) + `RolesGuard` (403 `INSUFFICIENT_ROLE`); ownership/assignment-level denials are enforced in the service using fresh database state. JWT claims never override current DB state for availability, active flag, or role.
 
@@ -668,7 +668,7 @@ Validation failures (`400`) add a `details` array of `{ field, message }` (unkno
 
 ## Preventing duplicate / conflicting assignments
 
-Three independent layers guarantee correctness — the HTTP pre-checks are convenience and good error messages; **the database is the authority**.
+Three independent layers guarantee correctness - the HTTP pre-checks are convenience and good error messages; **the database is the authority**.
 
 ### 1. Database constraints (cannot be bypassed)
 
@@ -742,10 +742,10 @@ Result: losing providers get `409` without side effects, the winner emits exactl
 ## Real-time notifications (WebSocket)
 
 - **Transport:** Socket.IO (`/socket.io/`), WebSocket or polling fallback.
-- **Authentication:** pass the JWT in the handshake — `io(url, { auth: { token: accessToken } })` (a raw token or `Bearer <token>`; an `Authorization: Bearer …` header is also accepted). The gateway verifies the JWT, confirms the user exists and is active, and rejects the connection with `UNAUTHORIZED` otherwise before any room is joined.
+- **Authentication:** pass the JWT in the handshake - `io(url, { auth: { token: accessToken } })` (a raw token or `Bearer <token>`; an `Authorization: Bearer …` header is also accepted). The gateway verifies the JWT, confirms the user exists and is active, and rejects the connection with `UNAUTHORIZED` otherwise before any room is joined.
 - **Rooms:**
-  - `user:{userId}` — every authenticated socket joins their own room.
-  - `role:providers` — every provider socket joins the provider room.
+  - `user:{userId}` - every authenticated socket joins their own room.
+  - `role:providers` - every provider socket joins the provider room.
 - **Multi-instance fan-out:** when `WS_REDIS_ADAPTER=true` the gateway attaches `@socket.io/redis-adapter` (dedicated pub/sub connections), so events emitted on one API replica reach sockets connected to another. If Redis is unavailable the gateway logs a warning and continues single-instance.
 
 ### Events and privacy model
@@ -756,10 +756,10 @@ Result: losing providers get `409` without side effects, the winner emits exactl
 | `request.created` | `role:providers` | Full request view (pending requests are open work for providers) | Request created |
 | `request.accepted` | `user:{customerId}` | Full request view | Accept committed |
 | `request.assigned` | `user:{assignedProviderId}` | Full request view | Accept committed (winner only) |
-| `request.feed.changed` | `role:providers` | `{ id, status, action: "accepted" }` — **minimal**, no coordinates, notes, or customer data | Accept committed (so other providers drop it from their feed and refetch via RBAC-scoped REST) |
+| `request.feed.changed` | `role:providers` | `{ id, status, action: "accepted" }` - **minimal**, no coordinates, notes, or customer data | Accept committed (so other providers drop it from their feed and refetch via RBAC-scoped REST) |
 | `request.completed` | `user:{customerId}` and `user:{assignedProviderId}` | Full request view | Complete committed |
 | `request.cancelled` | `user:{customerId}` | Full request view | Cancel committed |
-| `request.feed.changed` | `role:providers` | `{ id, status, action: "cancelled" }` — minimal | Cancel committed |
+| `request.feed.changed` | `role:providers` | `{ id, status, action: "cancelled" }` - minimal | Cancel committed |
 
 Events are emitted **only after** the database transaction commits, and only when the state actually changed (idempotent accepts and failed requests emit nothing). The frontend reacts to any event by invalidating its React Query `['requests']` cache and showing context-aware toasts; duplicate self-notifications are suppressed by a short-lived action registry.
 
@@ -772,7 +772,7 @@ Events are emitted **only after** the database transaction commits, and only whe
 - Coordinates are normalised to 5 decimals (~1 m) before querying and keying.
 - **Versioned keys:** `cache:providers:v{version}:{lat}:{lng}:{radiusKm}:{limit}`; the counter lives at `cache:providers:version`.
 - **TTL:** `CACHE_TTL_SECONDS` (default 30 s) protects against any missed invalidation.
-- **O(1) invalidation:** every `PATCH /providers/me/availability` (availability or coordinates) executes `INCR cache:providers:version` after the database update. Old keys become unreachable instantly and expire on their TTL — no `KEYS`/`SCAN` scans.
+- **O(1) invalidation:** every `PATCH /providers/me/availability` (availability or coordinates) executes `INCR cache:providers:version` after the database update. Old keys become unreachable instantly and expire on their TTL - no `KEYS`/`SCAN` scans.
 - **Graceful degradation:** all Redis operations are wrapped; if Redis is unreachable, reads return `null` and the service falls back to SQL while logging a throttled warning.
 
 ---
@@ -819,7 +819,7 @@ Screenshots (captured from the running Compose stack at `http://localhost:8080`)
 
 ## Automated tests
 
-All e2e tests run against a **real PostgreSQL database** (`serviceflow_test`, created and migrated automatically from `backend/.env.test`) and real Redis — no mocking of the database layer.
+All e2e tests run against a **real PostgreSQL database** (`serviceflow_test`, created and migrated automatically from `backend/.env.test`) and real Redis - no mocking of the database layer.
 
 ```bash
 # 1. Start PostgreSQL and Redis (host ports from backend/.env.test; defaults 5432 / 6379)
@@ -842,7 +842,7 @@ Current results (verified locally against PostgreSQL 16 + Redis 7):
 | `test/app.e2e-spec.ts` | 11 | Login success/failure, validation, `/auth/me`, availability patch & RBAC, health, 404/401 envelopes |
 | `test/requests.e2e-spec.ts` | 15 | Create/accept/complete/cancel success paths, invalid transitions, repeated complete/cancel, idempotent accept, wrong-role & unrelated-user access, listing scopes/pagination, detail privacy, nearby provider/request discovery + Redis cache invalidation |
 | `test/concurrency.e2e-spec.ts` | 5 | Simultaneous multi-provider accept, concurrent dual-accept by one provider, duplicate/concurrent retries, DB-level constraint bypass tests, simultaneous cancel/accept |
-| **Total** | **35** | **31 e2e + 4 unit — all passing** |
+| **Total** | **35** | **31 e2e + 4 unit - all passing** |
 
 Test design highlights:
 
@@ -850,7 +850,7 @@ Test design highlights:
 - The concurrency tests issue genuinely parallel HTTP requests (`Promise.all`) and assert both response counts and resulting database rows.
 - A dedicated test executes raw SQL to prove the partial unique index and integrity CHECK constraints hold even when the API is bypassed.
 - Login throttling is configured high in `test/setup-env.ts` so the tests' own login calls are not rate-limited.
-- The frontend was additionally smoke-tested end-to-end in a real Chromium browser through the Compose stack: login for both roles, request creation, real-time provider feed update + toast, accept, complete, cancel, location editor, and detail drawer — with zero console errors.
+- The frontend was additionally smoke-tested end-to-end in a real Chromium browser through the Compose stack: login for both roles, request creation, real-time provider feed update + toast, accept, complete, cancel, location editor, and detail drawer - with zero console errors.
 
 ---
 
@@ -888,7 +888,7 @@ Test design highlights:
 3. **Providers act on their own availability.** Only the authenticated provider can change their own availability/location.
 4. **A request's lifecycle is strictly linear.** No re-opening completed/cancelled requests, no customer cancellation after acceptance, no admin overrides.
 5. **Distance means great-circle distance** between WGS84 coordinates, not road distance.
-6. **"Nearby" uses the provider's saved location**, updated explicitly via `PATCH /providers/me/availability` (or the UI's preset/browser-geolocation picker) — not continuous GPS streaming.
+6. **"Nearby" uses the provider's saved location**, updated explicitly via `PATCH /providers/me/availability` (or the UI's preset/browser-geolocation picker) - not continuous GPS streaming.
 7. **Demo credentials and default secrets are for local evaluation only.**
 
 **Limitations / deliberate non-goals**
@@ -927,10 +927,10 @@ The candidate should review the code and be ready to explain and extend it.
   ```
 
 - **Where to look first when reviewing:**
-  1. `backend/prisma/migrations/20261223000000_init/migration.sql` — database-level invariants.
-  2. `backend/src/requests/requests.service.ts` — accept/complete/cancel transactions and discovery queries.
-  3. `backend/test/concurrency.e2e-spec.ts` — proof of race safety against real PostgreSQL.
-  4. `backend/src/notifications/notifications.gateway.ts` — authenticated WebSocket rooms and privacy model.
-  5. `frontend/src/pages/CustomerPage.tsx` and `ProviderPage.tsx` — the two dashboards.
+  1. `backend/prisma/migrations/20261223000000_init/migration.sql` - database-level invariants.
+  2. `backend/src/requests/requests.service.ts` - accept/complete/cancel transactions and discovery queries.
+  3. `backend/test/concurrency.e2e-spec.ts` - proof of race safety against real PostgreSQL.
+  4. `backend/src/notifications/notifications.gateway.ts` - authenticated WebSocket rooms and privacy model.
+  5. `frontend/src/pages/CustomerPage.tsx` and `ProviderPage.tsx` - the two dashboards.
 - **Runnable API examples:** [`docs/api-examples.http`](docs/api-examples.http).
 - **OpenAPI:** live at `/docs` and `/docs-json`, exported at [`docs/openapi.json`](docs/openapi.json).
