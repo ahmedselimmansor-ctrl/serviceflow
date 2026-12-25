@@ -42,15 +42,12 @@ export interface RequestLocation {
   label: string | null;
 }
 
-export interface ServiceRequest {
+export interface ServiceRequestPreview {
   id: string;
   reference: string;
   status: RequestStatus;
-  customerId: string;
-  customer: RequestParty;
   pickup: RequestLocation;
   destination: RequestLocation;
-  notes: string | null;
   assignedProviderId: string | null;
   assignedProvider: RequestParty | null;
   acceptedAt: string | null;
@@ -60,6 +57,17 @@ export interface ServiceRequest {
   createdAt: string;
   updatedAt: string;
   pickupDistanceKm?: number;
+}
+
+/**
+ * Full request details are only present for the owning customer and the
+ * assigned provider. Unassigned providers receive a preview without
+ * customerId/customer/notes until they accept the request.
+ */
+export interface ServiceRequest extends ServiceRequestPreview {
+  customerId?: string;
+  customer?: RequestParty;
+  notes?: string | null;
 }
 
 export interface RequestsMeta {
@@ -76,7 +84,7 @@ export interface RequestsResponse {
 }
 
 export interface NearbyRequestsResponse {
-  data: ServiceRequest[];
+  data: ServiceRequestPreview[];
   meta: {
     latitude: number;
     longitude: number;

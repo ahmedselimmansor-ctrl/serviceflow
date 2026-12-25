@@ -60,7 +60,9 @@ function buildTimeline(request: ServiceRequest): TimelineEntry[] {
     {
       label: 'Request created',
       at: request.createdAt,
-      description: `${request.customer.fullName} opened this request.`,
+      description: request.customer
+        ? `${request.customer.fullName} opened this request.`
+        : 'Request opened.',
       icon: CalendarPlus,
       tone: 'brand',
     },
@@ -284,15 +286,29 @@ export function RequestDetailDrawer({ requestId, onClose, role, userId }: Reques
               <section aria-label="People">
                 <h3 className="eyebrow mb-3">People</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="flex items-center gap-3 rounded-2xl border border-ink/[0.07] bg-white p-3.5">
-                    <Avatar name={request.customer.fullName} tone="brand" size="md" />
-                    <div className="min-w-0">
-                      <p className="eyebrow">Customer</p>
-                      <p className="truncate text-[13px] font-bold text-ink">
-                        {request.customer.fullName}
-                      </p>
+                  {request.customer ? (
+                    <div className="flex items-center gap-3 rounded-2xl border border-ink/[0.07] bg-white p-3.5">
+                      <Avatar name={request.customer.fullName} tone="brand" size="md" />
+                      <div className="min-w-0">
+                        <p className="eyebrow">Customer</p>
+                        <p className="truncate text-[13px] font-bold text-ink">
+                          {request.customer.fullName}
+                        </p>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="flex items-center gap-3 rounded-2xl border border-dashed border-ink/15 bg-paper/60 p-3.5">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mist text-ink/40">
+                        <UserRound className="h-[18px] w-[18px]" strokeWidth={2} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="eyebrow">Customer</p>
+                        <p className="truncate text-[13px] font-bold text-ink/60">
+                          Shared after acceptance
+                        </p>
+                      </div>
+                    </div>
+                  )}
                   {request.assignedProvider ? (
                     <div className="flex items-center gap-3 rounded-2xl border border-ink/[0.07] bg-white p-3.5">
                       <Avatar name={request.assignedProvider.fullName} tone="teal" size="md" />
@@ -428,7 +444,7 @@ export function RequestDetailDrawer({ requestId, onClose, role, userId }: Reques
           <ConfirmDialog
             open={confirm === 'complete'}
             title="Complete this request?"
-            description={`Mark ${request.reference} as completed? ${request.customer.fullName} will be notified right away and this action cannot be undone.`}
+            description={`Mark ${request.reference} as completed? ${request.customer?.fullName ?? 'The customer'} will be notified right away and this action cannot be undone.`}
             confirmLabel="Yes, mark completed"
             cancelLabel="Not yet"
             tone="success"

@@ -1,13 +1,26 @@
 /* eslint-disable no-console */
 /**
- * Idempotent database seed for ServiceFlow.
+ * Idempotent development database seed for ServiceFlow.
  *
  * Required by the assessment: seeded test accounts for both roles.
  * Also creates a few sample requests (disable with SEED_SAMPLE_REQUESTS=false).
  *
- * Demo credentials are intentionally local-only and can be overridden via env:
+ * Safety: demo seeding is only allowed when NODE_ENV=development. The script
+ * refuses to run in production/test/unknown environments, and credentials are
+ * never written to stdout/stderr (see README.md for local demo accounts).
+ *
+ * Demo credentials can be overridden via env:
  *   SEED_CUSTOMER_PASSWORD, SEED_PROVIDER_PASSWORD
  */
+const NODE_ENV = process.env.NODE_ENV || '';
+if (NODE_ENV !== 'development') {
+  console.error(
+    `[seed] Refusing to run demo seed: NODE_ENV must be "development" (received "${NODE_ENV || 'unset'}"). ` +
+      'Demo accounts are for local development only; production accounts must be provisioned separately.',
+  );
+  process.exit(1);
+}
+
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcryptjs');
 
@@ -189,11 +202,9 @@ async function main() {
     }
   }
 
-  console.log('Seed complete. Demo accounts:');
-  console.log(`  Customer : ${DEMO_CUSTOMER_EMAIL} / ${DEMO_CUSTOMER_PASSWORD}`);
-  DEMO_PROVIDER_EMAILS.forEach((email) => {
-    console.log(`  Provider : ${email} / ${DEMO_PROVIDER_PASSWORD}`);
-  });
+  console.log(
+    'Seed complete. Demo accounts are ready; credentials are never printed to logs (see README.md for local demo accounts).',
+  );
 }
 
 main()

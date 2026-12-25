@@ -32,7 +32,9 @@ export function RequestCard({
       ? request.assignedProvider
         ? { label: 'Provider', name: request.assignedProvider.fullName }
         : null
-      : { label: 'Customer', name: request.customer.fullName };
+      : request.customer
+        ? { label: 'Customer', name: request.customer.fullName }
+        : null;
 
   const content = (
     <>
@@ -135,7 +137,11 @@ export function RequestCard({
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-mist text-ink/45">
                 <UserRound className="h-3 w-3" strokeWidth={2.2} />
               </span>
-              <span className="text-[12px] font-medium text-ink/45">Waiting for a provider</span>
+              <span className="text-[12px] font-medium text-ink/45">
+                {viewerRole === 'PROVIDER'
+                  ? 'Customer details shared after acceptance'
+                  : 'Waiting for a provider'}
+              </span>
             </>
           )}
         </div>

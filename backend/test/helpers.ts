@@ -7,6 +7,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
 import { createValidationPipe } from '../src/common/pipes/validation-pipe.factory';
+import { assertTestRuntimeEnvironment } from '../src/common/utils/test-safety';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 
@@ -28,7 +29,7 @@ export interface TestUser {
 let userCounter = 0;
 
 /** Boots the real AppModule against the test PostgreSQL/Redis instances. */
-export async function createTestApp(): Promise<TestContext> {
+export async function createTestApp(options: { listen?: boolean } = {}): Promise<TestContext> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication({ logger: false });
 
@@ -37,7 +38,11 @@ export async function createTestApp(): Promise<TestContext> {
   app.use(requestIdMiddleware);
   app.useGlobalPipes(createValidationPipe());
 
-  await app.init();
+  if (options.listen) {
+    await app.listen(0, '127.0.0.1');
+  } else {
+    await app.init();
+  }
 
   return {
     app,
@@ -46,10 +51,22 @@ export async function createTestApp(): Promise<TestContext> {
   };
 }
 
-/** Clears all application tables and cache between tests. */
+/**
+ * Clears all application tables and cache keys between tests.
+ *
+ * Refuses to run unless NODE_ENV=test and the actually connected PostgreSQL
+ * database name ends with "_test". Redis cleanup is scoped to the dedicated
+ * test database and ServiceFlow-prefixed keys (no FLUSHDB/FLUSHALL).
+ */
 export async function resetDatabase(ctx: TestContext): Promise<void> {
+  const [{ current_database: currentDatabase }] = await ctx.prisma.$queryRawUnsafe<
+    Array<{ current_database: string }>
+  >('SELECT current_database() AS current_database');
+
+  assertTestRuntimeEnvironment(process.env.NODE_ENV, currentDatabase);
+
   await ctx.prisma.$executeRawUnsafe('TRUNCATE TABLE "service_requests", "users" RESTART IDENTITY CASCADE');
-  await ctx.redis.flushAllForTests();
+  await ctx.redis.clearTestCache();
 }
 
 export interface CreateUserOptions {

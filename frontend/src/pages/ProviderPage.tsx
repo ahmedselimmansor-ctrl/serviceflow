@@ -269,11 +269,11 @@ export function ProviderPage() {
                 />
 
                 <div className="mt-4 flex items-start gap-3">
-                  <Avatar name={activeJob.customer.fullName} tone="brand" size="md" />
+                  <Avatar name={activeJob.customer?.fullName ?? 'Customer'} tone="brand" size="md" />
                   <div className="min-w-0 flex-1">
                     <p className="eyebrow">Customer</p>
                     <p className="truncate text-[13.5px] font-bold tracking-[-0.01em] text-ink">
-                      {activeJob.customer.fullName}
+                      {activeJob.customer?.fullName ?? 'Assigned customer'}
                     </p>
                   </div>
                   <span className="shrink-0 font-mono text-[10.5px] font-semibold text-ink/35">
@@ -746,7 +746,7 @@ export function ProviderPage() {
         title="Complete this request?"
         description={
           completeTarget
-            ? `Mark ${completeTarget.reference} as completed? ${completeTarget.customer.fullName} will be notified right away and this action cannot be undone.`
+            ? `Mark ${completeTarget.reference} as completed? ${completeTarget.customer?.fullName ?? 'The customer'} will be notified right away and this action cannot be undone.`
             : ''
         }
         confirmLabel="Yes, mark completed"

@@ -14,6 +14,7 @@ import {
   ApiBody,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiExtraModels,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -21,6 +22,7 @@ import {
   ApiParam,
   ApiTags,
   ApiUnauthorizedResponse,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -35,12 +37,14 @@ import {
   NearbyRequestsResponseDto,
   ServiceRequestDto,
   ServiceRequestListResponseDto,
+  ServiceRequestPreviewDto,
 } from './dto/request-response.dto';
-import { ServiceRequestView } from './request.serializer';
+import { RequestPreviewView, ServiceRequestView } from './request.serializer';
 import { NearbyRequests, PaginatedRequests, RequestsService } from './requests.service';
 
 @ApiTags('Requests')
 @ApiBearerAuth('bearer')
+@ApiExtraModels(ServiceRequestDto, ServiceRequestPreviewDto)
 @Controller('requests')
 export class RequestsController {
   constructor(private readonly requestsService: RequestsService) {}
@@ -68,8 +72,8 @@ export class RequestsController {
   @ApiOperation({
     summary: 'List authorized or eligible requests',
     description:
-      'Customers receive only their own requests. Providers receive their assigned requests plus unassigned PENDING requests; ' +
-      'use scope=assigned or scope=eligible to narrow the provider view. Supports status filtering and pagination.',
+      'Customers receive only their own requests (full shape). Providers receive their assigned requests (full shape) plus unassigned PENDING requests ' +
+      '(redacted previews without customerId, customer or notes); use scope=assigned or scope=eligible to narrow the provider view. Supports status filtering and pagination.',
   })
   @ApiOkResponse({ type: ServiceRequestListResponseDto })
   @ApiBadRequestResponse({ type: ErrorResponseDto })
@@ -87,6 +91,7 @@ export class RequestsController {
     summary: 'Discover nearby pending requests (provider only)',
     description:
       'Returns unassigned PENDING requests within radiusKm of (lat, lng), ordered by great-circle distance to pickup. ' +
+      'Items are redacted previews without customerId, customer or notes until a provider is assigned. ' +
       'The list is read live from PostgreSQL so newly accepted/cancelled requests are never returned.',
   })
   @ApiOkResponse({ type: NearbyRequestsResponseDto })
@@ -104,10 +109,16 @@ export class RequestsController {
   @ApiOperation({
     summary: 'Get a single service request',
     description:
-      'Accessible to the customer who owns the request, the provider assigned to it, or any provider while it is PENDING and unassigned. Other users receive 403.',
+      'Accessible to the customer who owns the request and the assigned provider with full details (customer, notes), ' +
+      'or to any provider while the request is PENDING and unassigned with a redacted preview (no customerId, customer or notes). Other users receive 403.',
   })
   @ApiParam({ name: 'id', format: 'uuid' })
-  @ApiOkResponse({ type: ServiceRequestDto })
+  @ApiOkResponse({
+    description: 'Full request for the owner or assigned provider; redacted preview for eligible providers.',
+    schema: {
+      oneOf: [{ $ref: getSchemaPath(ServiceRequestDto) }, { $ref: getSchemaPath(ServiceRequestPreviewDto) }],
+    },
+  })
   @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'Malformed UUID or invalid query.' })
   @ApiUnauthorizedResponse({ type: ErrorResponseDto })
   @ApiForbiddenResponse({ type: ErrorResponseDto, description: 'Unrelated user.' })
@@ -115,7 +126,7 @@ export class RequestsController {
   getById(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUuidPipe) id: string,
-  ): Promise<ServiceRequestView> {
+  ): Promise<ServiceRequestView | RequestPreviewView> {
     return this.requestsService.getById(user, id);
   }
 

@@ -9,6 +9,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { resolveRequestId } from './common/middleware/request-id.middleware';
 import { validateEnv } from './config/env.validation';
+import { LOG_REDACT_CENSOR, LOG_REDACT_PATHS } from './config/logger.config';
 import { HealthModule } from './health/health.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -42,14 +43,8 @@ import { RequestsModule } from './requests/requests.module';
             },
             customProps: (req) => ({ requestId: req.id }),
             redact: {
-              paths: [
-                'req.headers.authorization',
-                'req.headers.cookie',
-                'res.headers["set-cookie"]',
-                'req.body.password',
-                'req.body.email',
-              ],
-              censor: '[REDACTED]',
+              paths: LOG_REDACT_PATHS,
+              censor: LOG_REDACT_CENSOR,
             },
             autoLogging: {
               ignore: (req) => req.url === '/health',

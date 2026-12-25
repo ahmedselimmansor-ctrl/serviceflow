@@ -3,8 +3,9 @@
 /**
  * Prepares the PostgreSQL test database before the e2e suite:
  *   1. Reads backend/.env.test if present (otherwise uses local defaults matching compose).
- *   2. Creates the test database when missing (connects to the maintenance DB).
- *   3. Applies all Prisma migrations with `prisma migrate deploy`.
+ *   2. Refuses any database whose name does not end with "_test".
+ *   3. Creates the test database when missing (connects to the maintenance DB).
+ *   4. Applies all Prisma migrations with `prisma migrate deploy`.
  */
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -19,10 +20,30 @@ const testUrl =
 const rootDir = path.join(__dirname, '..');
 
 async function main() {
-  const parsed = new URL(testUrl);
+  let parsed;
+  try {
+    parsed = new URL(testUrl);
+  } catch {
+    console.error('[test-db] Refusing to prepare database: TEST_DATABASE_URL is not a valid URL.');
+    process.exit(1);
+  }
+
+  if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
+    console.error('[test-db] Refusing to prepare database: TEST_DATABASE_URL must be a PostgreSQL URL.');
+    process.exit(1);
+  }
+
   const dbName = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
   if (!dbName) {
-    throw new Error('TEST_DATABASE_URL must include a database name.');
+    console.error('[test-db] Refusing to prepare database: TEST_DATABASE_URL must include a database name.');
+    process.exit(1);
+  }
+  if (!/_test$/i.test(dbName)) {
+    console.error(
+      `[test-db] Refusing to prepare non-test database "${dbName}": ` +
+        'the database name must end with "_test" (for example "serviceflow_test").',
+    );
+    process.exit(1);
   }
 
   const adminUrl = new URL(testUrl);

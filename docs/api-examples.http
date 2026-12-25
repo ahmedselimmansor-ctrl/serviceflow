@@ -266,7 +266,7 @@ Authorization: Bearer {{providerToken}}
 GET {{baseUrl}}/requests?status=UNKNOWN
 Authorization: Bearer {{providerToken}}
 
-### Provider discovers pending requests near Downtown Cairo (200, includes pickupDistanceKm)
+### Provider discovers pending requests near Downtown Cairo (200, redacted previews with pickupDistanceKm)
 GET {{baseUrl}}/requests/available?lat=30.0444&lng=31.2357&radiusKm=25&limit=20
 Authorization: Bearer {{providerToken}}
 
@@ -278,7 +278,7 @@ Authorization: Bearer {{customerToken}}
 GET {{baseUrl}}/requests/{{requestId}}
 Authorization: Bearer {{customerToken}}
 
-### Get request detail as eligible provider while pending (200)
+### Get request detail as eligible provider while pending (200, redacted preview: no customerId/customer/notes)
 GET {{baseUrl}}/requests/{{requestId}}
 Authorization: Bearer {{providerToken}}
 

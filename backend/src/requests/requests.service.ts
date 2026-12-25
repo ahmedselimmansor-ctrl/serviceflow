@@ -16,13 +16,15 @@ import { CreateServiceRequestDto } from './dto/create-service-request.dto';
 import { ListRequestsQueryDto, RequestScope } from './dto/list-requests-query.dto';
 import {
   REQUEST_INCLUDE,
+  RequestPreviewView,
   RequestWithRelations,
   serializeRequest,
+  serializeRequestPreview,
   ServiceRequestView,
 } from './request.serializer';
 
 export interface PaginatedRequests {
-  data: ServiceRequestView[];
+  data: Array<ServiceRequestView | RequestPreviewView>;
   meta: {
     page: number;
     limit: number;
@@ -33,7 +35,7 @@ export interface PaginatedRequests {
 }
 
 export interface NearbyRequests {
-  data: ServiceRequestView[];
+  data: RequestPreviewView[];
   meta: {
     latitude: number;
     longitude: number;
@@ -101,7 +103,8 @@ export class RequestsService {
     });
 
     const view = serializeRequest(request);
-    this.notifications.notifyRequestCreated(view);
+    // Unassigned providers in the provider room only receive the redacted preview.
+    await this.notifications.notifyRequestCreated(serializeRequestPreview(request));
     return view;
   }
 
@@ -155,7 +158,7 @@ export class RequestsService {
     ]);
 
     return {
-      data: requests.map((request) => serializeRequest(request)),
+      data: requests.map((request) => this.serializeForViewer(request, user)),
       meta: {
         page,
         limit,
@@ -166,7 +169,10 @@ export class RequestsService {
     };
   }
 
-  async getById(user: AuthenticatedUser, requestId: string): Promise<ServiceRequestView> {
+  async getById(
+    user: AuthenticatedUser,
+    requestId: string,
+  ): Promise<ServiceRequestView | RequestPreviewView> {
     const request = await this.prisma.serviceRequest.findUnique({
       where: { id: requestId },
       include: REQUEST_INCLUDE,
@@ -191,7 +197,11 @@ export class RequestsService {
       );
     }
 
-    return serializeRequest(request);
+    // The owning customer and the assigned provider get the full payload;
+    // an eligible provider merely browsing pending work gets the redacted preview.
+    return isCustomerOwner || isAssignedProvider
+      ? serializeRequest(request)
+      : serializeRequestPreview(request);
   }
 
   /**
@@ -249,10 +259,10 @@ export class RequestsService {
       : [];
 
     const requestById = new Map(requests.map((request) => [request.id, request]));
-    const data: ServiceRequestView[] = rows.flatMap((row) => {
+    const data: RequestPreviewView[] = rows.flatMap((row) => {
       const request = requestById.get(row.id);
       if (!request) return [];
-      return [serializeRequest(request, { pickupDistanceKm: Number(row.distance_km) })];
+      return [serializeRequestPreview(request, { pickupDistanceKm: Number(row.distance_km) })];
     });
 
     return {
@@ -265,6 +275,20 @@ export class RequestsService {
         count: data.length,
       },
     };
+  }
+
+  /**
+   * Full details (including customer identity and notes) are only returned to
+   * the customer who owns the request or the provider assigned to it. Any other
+   * visible request is an unassigned PENDING request and uses the redacted preview.
+   */
+  private serializeForViewer(
+    request: RequestWithRelations,
+    user: AuthenticatedUser,
+  ): ServiceRequestView | RequestPreviewView {
+    const isOwner = user.role === Role.CUSTOMER && request.customerId === user.id;
+    const isAssigned = user.role === Role.PROVIDER && request.assignedProviderId === user.id;
+    return isOwner || isAssigned ? serializeRequest(request) : serializeRequestPreview(request);
   }
 
   // ---------------------------------------------------------------------------
@@ -425,7 +449,7 @@ export class RequestsService {
     }
 
     if (result.changed) {
-      this.notifications.notifyRequestAccepted(result.request);
+      await this.notifications.notifyRequestAccepted(result.request);
     }
 
     return result.request;
@@ -456,7 +480,7 @@ export class RequestsService {
         include: REQUEST_INCLUDE,
       });
       const view = serializeRequest(completed);
-      this.notifications.notifyRequestCompleted(view);
+      await this.notifications.notifyRequestCompleted(view);
       return view;
     }
 
@@ -508,7 +532,7 @@ export class RequestsService {
         include: REQUEST_INCLUDE,
       });
       const view = serializeRequest(cancelled);
-      this.notifications.notifyRequestCancelled(view);
+      await this.notifications.notifyRequestCancelled(view);
       return view;
     }
 

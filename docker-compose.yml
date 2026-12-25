@@ -65,7 +65,7 @@ services:
       context: ./backend
     restart: unless-stopped
     environment:
-      NODE_ENV: "production"
+      NODE_ENV: "${NODE_ENV:-development}"
       PORT: "3000"
       DATABASE_URL: "postgresql://${POSTGRES_USER:-serviceflow}:${POSTGRES_PASSWORD:-serviceflow_local_password}@db:5432/${POSTGRES_DB:-serviceflow}?schema=public"
       REDIS_URL: "redis://redis:6379"
@@ -79,6 +79,7 @@ services:
       THROTTLE_TTL_MS: "${THROTTLE_TTL_MS:-60000}"
       CACHE_TTL_SECONDS: "${CACHE_TTL_SECONDS:-30}"
       WS_REDIS_ADAPTER: "${WS_REDIS_ADAPTER:-true}"
+      WS_REVALIDATE_INTERVAL_MS: "${WS_REVALIDATE_INTERVAL_MS:-5000}"
       RUN_MIGRATIONS: "${RUN_MIGRATIONS:-true}"
       RUN_SEED: "${RUN_SEED:-true}"
       SEED_CUSTOMER_EMAIL: "${SEED_CUSTOMER_EMAIL:-customer@demo.test}"

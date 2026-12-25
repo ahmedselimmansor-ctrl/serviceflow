@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiExtraModels, ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
 import { RequestStatus } from '@prisma/client';
 
 export class RequestPartyDto {
@@ -20,7 +20,11 @@ export class RequestLocationDto {
   label: string | null;
 }
 
-export class ServiceRequestDto {
+/**
+ * Request shape returned to unassigned providers while a request is PENDING.
+ * Customer identity (customerId/customer) and notes are intentionally omitted.
+ */
+export class ServiceRequestPreviewDto {
   @ApiProperty({ format: 'uuid', description: 'Unique request ID.' })
   id: string;
 
@@ -30,20 +34,11 @@ export class ServiceRequestDto {
   @ApiProperty({ enum: RequestStatus, example: RequestStatus.PENDING })
   status: RequestStatus;
 
-  @ApiProperty({ format: 'uuid' })
-  customerId: string;
-
-  @ApiProperty({ type: RequestPartyDto })
-  customer: RequestPartyDto;
-
   @ApiProperty({ type: RequestLocationDto })
   pickup: RequestLocationDto;
 
   @ApiProperty({ type: RequestLocationDto })
   destination: RequestLocationDto;
-
-  @ApiProperty({ example: 'Two sealed boxes.', nullable: true })
-  notes: string | null;
 
   @ApiProperty({ format: 'uuid', nullable: true, example: null })
   assignedProviderId: string | null;
@@ -76,6 +71,21 @@ export class ServiceRequestDto {
   pickupDistanceKm?: number;
 }
 
+/**
+ * Full request shape for the customer who owns the request and the provider
+ * assigned to it. Includes customer identity and notes.
+ */
+export class ServiceRequestDto extends ServiceRequestPreviewDto {
+  @ApiProperty({ format: 'uuid' })
+  customerId: string;
+
+  @ApiProperty({ type: RequestPartyDto })
+  customer: RequestPartyDto;
+
+  @ApiProperty({ example: 'Two sealed boxes.', nullable: true })
+  notes: string | null;
+}
+
 export class RequestListMetaDto {
   @ApiProperty({ example: 1 })
   page: number;
@@ -96,9 +106,14 @@ export class RequestListMetaDto {
   scope: string;
 }
 
+@ApiExtraModels(ServiceRequestDto, ServiceRequestPreviewDto)
 export class ServiceRequestListResponseDto {
-  @ApiProperty({ type: [ServiceRequestDto] })
-  data: ServiceRequestDto[];
+  @ApiProperty({
+    oneOf: [{ $ref: getSchemaPath(ServiceRequestDto) }, { $ref: getSchemaPath(ServiceRequestPreviewDto) }],
+    description:
+      'Customers and assigned providers receive full ServiceRequestDto items. Pending unassigned requests visible to providers are returned as redacted ServiceRequestPreviewDto items without customerId, customer or notes.',
+  })
+  data: Array<ServiceRequestDto | ServiceRequestPreviewDto>;
 
   @ApiProperty({ type: RequestListMetaDto })
   meta: RequestListMetaDto;
@@ -122,8 +137,11 @@ export class NearbyRequestsMetaDto {
 }
 
 export class NearbyRequestsResponseDto {
-  @ApiProperty({ type: [ServiceRequestDto] })
-  data: ServiceRequestDto[];
+  @ApiProperty({
+    type: [ServiceRequestPreviewDto],
+    description: 'Redacted previews: customer identity and notes are withheld until assignment.',
+  })
+  data: ServiceRequestPreviewDto[];
 
   @ApiProperty({ type: NearbyRequestsMetaDto })
   meta: NearbyRequestsMetaDto;

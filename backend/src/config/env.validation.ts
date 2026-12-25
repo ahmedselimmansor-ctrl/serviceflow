@@ -28,6 +28,7 @@ const envSchema = z.object({
   THROTTLE_TTL_MS: z.coerce.number().int().min(1000).default(60000),
 
   WS_REDIS_ADAPTER: booleanFromString,
+  WS_REVALIDATE_INTERVAL_MS: z.coerce.number().int().min(100).max(3_600_000).default(5_000),
   CACHE_TTL_SECONDS: z.coerce.number().int().min(1).max(3600).default(30),
 });
 

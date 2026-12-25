@@ -334,7 +334,7 @@
         ]
       },
       "get": {
-        "description": "Customers receive only their own requests. Providers receive their assigned requests plus unassigned PENDING requests; use scope=assigned or scope=eligible to narrow the provider view. Supports status filtering and pagination.",
+        "description": "Customers receive only their own requests (full shape). Providers receive their assigned requests (full shape) plus unassigned PENDING requests (redacted previews without customerId, customer or notes); use scope=assigned or scope=eligible to narrow the provider view. Supports status filtering and pagination.",
         "operationId": "RequestsController_list",
         "parameters": [
           {
@@ -436,7 +436,7 @@
     },
     "/requests/available": {
       "get": {
-        "description": "Returns unassigned PENDING requests within radiusKm of (lat, lng), ordered by great-circle distance to pickup. The list is read live from PostgreSQL so newly accepted/cancelled requests are never returned.",
+        "description": "Returns unassigned PENDING requests within radiusKm of (lat, lng), ordered by great-circle distance to pickup. Items are redacted previews without customerId, customer or notes until a provider is assigned. The list is read live from PostgreSQL so newly accepted/cancelled requests are never returned.",
         "operationId": "RequestsController_findAvailableNearby",
         "parameters": [
           {
@@ -543,7 +543,7 @@
     },
     "/requests/{id}": {
       "get": {
-        "description": "Accessible to the customer who owns the request, the provider assigned to it, or any provider while it is PENDING and unassigned. Other users receive 403.",
+        "description": "Accessible to the customer who owns the request and the assigned provider with full details (customer, notes), or to any provider while the request is PENDING and unassigned with a redacted preview (no customerId, customer or notes). Other users receive 403.",
         "operationId": "RequestsController_getById",
         "parameters": [
           {
@@ -558,11 +558,18 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Full request for the owner or assigned provider; redacted preview for eligible providers.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceRequestDto"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestPreviewDto"
+                    }
+                  ]
                 }
               }
             }
@@ -1313,77 +1320,6 @@
           "meta"
         ]
       },
-      "CreateServiceRequestDto": {
-        "type": "object",
-        "properties": {
-          "pickupLatitude": {
-            "type": "number",
-            "example": 30.06,
-            "minimum": -90,
-            "maximum": 90,
-            "description": "Pickup latitude (WGS84)."
-          },
-          "pickupLongitude": {
-            "type": "number",
-            "example": 31.22,
-            "minimum": -180,
-            "maximum": 180,
-            "description": "Pickup longitude (WGS84)."
-          },
-          "pickupLabel": {
-            "type": "string",
-            "example": "Zamalek, Cairo",
-            "maxLength": 160
-          },
-          "destinationLatitude": {
-            "type": "number",
-            "example": 29.96,
-            "minimum": -90,
-            "maximum": 90,
-            "description": "Destination latitude (WGS84)."
-          },
-          "destinationLongitude": {
-            "type": "number",
-            "example": 31.26,
-            "minimum": -180,
-            "maximum": 180,
-            "description": "Destination longitude (WGS84)."
-          },
-          "destinationLabel": {
-            "type": "string",
-            "example": "Maadi, Cairo",
-            "maxLength": 160
-          },
-          "notes": {
-            "type": "string",
-            "example": "Two sealed boxes. Please call on arrival at the pickup gate.",
-            "maxLength": 500
-          }
-        },
-        "required": [
-          "pickupLatitude",
-          "pickupLongitude",
-          "destinationLatitude",
-          "destinationLongitude"
-        ]
-      },
-      "RequestPartyDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "fullName": {
-            "type": "string",
-            "example": "Mariam Hassan"
-          }
-        },
-        "required": [
-          "id",
-          "fullName"
-        ]
-      },
       "RequestLocationDto": {
         "type": "object",
         "properties": {
@@ -1405,6 +1341,23 @@
           "latitude",
           "longitude",
           "label"
+        ]
+      },
+      "RequestPartyDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Mariam Hassan"
+          }
+        },
+        "required": [
+          "id",
+          "fullName"
         ]
       },
       "ServiceRequestDto": {
@@ -1430,6 +1383,63 @@
             ],
             "example": "PENDING"
           },
+          "pickup": {
+            "$ref": "#/components/schemas/RequestLocationDto"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/RequestLocationDto"
+          },
+          "assignedProviderId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "example": null
+          },
+          "assignedProvider": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestPartyDto"
+              }
+            ]
+          },
+          "acceptedAt": {
+            "type": "object",
+            "example": null,
+            "nullable": true,
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "object",
+            "example": null,
+            "nullable": true,
+            "format": "date-time"
+          },
+          "cancelledAt": {
+            "type": "object",
+            "example": null,
+            "nullable": true,
+            "format": "date-time"
+          },
+          "version": {
+            "type": "number",
+            "example": 0,
+            "description": "Optimistic concurrency/version counter, incremented on each transition."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pickupDistanceKm": {
+            "type": "number",
+            "example": 4.82,
+            "description": "Distance from the provider search origin to pickup, only present in nearby-request discovery."
+          },
           "customerId": {
             "type": "string",
             "format": "uuid"
@@ -1437,16 +1447,59 @@
           "customer": {
             "$ref": "#/components/schemas/RequestPartyDto"
           },
+          "notes": {
+            "type": "object",
+            "example": "Two sealed boxes.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "status",
+          "pickup",
+          "destination",
+          "assignedProviderId",
+          "assignedProvider",
+          "acceptedAt",
+          "completedAt",
+          "cancelledAt",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "customerId",
+          "customer",
+          "notes"
+        ]
+      },
+      "ServiceRequestPreviewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Unique request ID."
+          },
+          "reference": {
+            "type": "string",
+            "example": "SR-7F4A9D51",
+            "description": "Human-friendly unique reference."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "COMPLETED",
+              "CANCELLED"
+            ],
+            "example": "PENDING"
+          },
           "pickup": {
             "$ref": "#/components/schemas/RequestLocationDto"
           },
           "destination": {
             "$ref": "#/components/schemas/RequestLocationDto"
-          },
-          "notes": {
-            "type": "object",
-            "example": "Two sealed boxes.",
-            "nullable": true
           },
           "assignedProviderId": {
             "type": "object",
@@ -1504,11 +1557,8 @@
           "id",
           "reference",
           "status",
-          "customerId",
-          "customer",
           "pickup",
           "destination",
-          "notes",
           "assignedProviderId",
           "assignedProvider",
           "acceptedAt",
@@ -1517,6 +1567,60 @@
           "version",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "CreateServiceRequestDto": {
+        "type": "object",
+        "properties": {
+          "pickupLatitude": {
+            "type": "number",
+            "example": 30.06,
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Pickup latitude (WGS84)."
+          },
+          "pickupLongitude": {
+            "type": "number",
+            "example": 31.22,
+            "minimum": -180,
+            "maximum": 180,
+            "description": "Pickup longitude (WGS84)."
+          },
+          "pickupLabel": {
+            "type": "string",
+            "example": "Zamalek, Cairo",
+            "maxLength": 160
+          },
+          "destinationLatitude": {
+            "type": "number",
+            "example": 29.96,
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Destination latitude (WGS84)."
+          },
+          "destinationLongitude": {
+            "type": "number",
+            "example": 31.26,
+            "minimum": -180,
+            "maximum": 180,
+            "description": "Destination longitude (WGS84)."
+          },
+          "destinationLabel": {
+            "type": "string",
+            "example": "Maadi, Cairo",
+            "maxLength": 160
+          },
+          "notes": {
+            "type": "string",
+            "example": "Two sealed boxes. Please call on arrival at the pickup gate.",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "pickupLatitude",
+          "pickupLongitude",
+          "destinationLatitude",
+          "destinationLongitude"
         ]
       },
       "RequestListMetaDto": {
@@ -1556,10 +1660,15 @@
         "type": "object",
         "properties": {
           "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ServiceRequestDto"
-            }
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ServiceRequestDto"
+              },
+              {
+                "$ref": "#/components/schemas/ServiceRequestPreviewDto"
+              }
+            ],
+            "description": "Customers and assigned providers receive full ServiceRequestDto items. Pending unassigned requests visible to providers are returned as redacted ServiceRequestPreviewDto items without customerId, customer or notes."
           },
           "meta": {
             "$ref": "#/components/schemas/RequestListMetaDto"
@@ -1606,9 +1715,10 @@
         "type": "object",
         "properties": {
           "data": {
+            "description": "Redacted previews: customer identity and notes are withheld until assignment.",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ServiceRequestDto"
+              "$ref": "#/components/schemas/ServiceRequestPreviewDto"
             }
           },
           "meta": {

@@ -9,7 +9,7 @@ The repository contains:
 - **Backend** - NestJS 11 + TypeScript + PostgreSQL 16 + Prisma + Redis 7 + Socket.IO + Swagger + structured logging.
 - **Frontend** - React 19 + Vite + TypeScript + Tailwind CSS dashboard for both roles (bonus: a UI was not required by the brief).
 - **Infrastructure** - one-command `docker compose up --build` with PostgreSQL, Redis, pgAdmin, API and Nginx-served web app.
-- **Automated tests** - unit tests plus 32 end-to-end tests running against a **real PostgreSQL** instance (including true concurrent accept races), plus a real-browser smoke test of the UI.
+- **Automated tests** - 20 unit tests plus 44 end-to-end tests running against a **real PostgreSQL** and **real Redis** instance (including true concurrent accept races and live Socket.IO checks), plus a real-browser smoke test of the UI.
 
 ---
 
@@ -53,14 +53,14 @@ The repository contains:
 | Provider availability `AVAILABLE` / `UNAVAILABLE` | ✅ | `PATCH /providers/me/availability` |
 | Customer creates a request (unique ID, customer, pickup/destination coords, assigned provider `null`, status, timestamps) | ✅ | `POST /requests`; `reference` + UUID `id` |
 | Available providers can accept pending requests | ✅ | `POST /requests/:id/accept` checks role, active flag + `AVAILABLE` |
-| Only one accepter under concurrency | ✅ | Row lock + conditional UPDATE + partial unique index + 32 e2e tests incl. real race |
+| Only one accepter under concurrency | ✅ | Row lock + conditional UPDATE + partial unique index + 44 e2e tests incl. real race |
 | Repeated accepts do not duplicate assignment | ✅ | Idempotent `200` when the same provider already owns it; unique violation mapped to `409` |
 | Provider cannot hold multiple active requests | ✅ | Partial unique index `service_requests_one_active_per_provider_idx` + API pre-check + e2e test |
 | DB-level integrity of assignment | ✅ | `service_requests_assignment_integrity` CHECK + partial unique index + FKs |
 | Lifecycle `PENDING → ACCEPTED → COMPLETED` and `PENDING → CANCELLED` | ✅ | Only assigned provider completes; only owning customer cancels a pending request |
 | Authentication, RBAC, validation, privacy, error handling | ✅ | JWT, role guard, `class-validator` whitelisting, scoped reads, uniform error envelope |
 | Required endpoints | ✅ | All 7 implemented and documented in Swagger + below |
-| Automated tests against real PostgreSQL | ✅ | `backend/test/*.e2e-spec.ts` (32 tests) + unit tests |
+| Automated tests against real PostgreSQL | ✅ | `backend/test/*.e2e-spec.ts` (44 tests) + 20 unit tests |
 | Schema / migrations / seed | ✅ | `backend/prisma/schema.prisma`, `prisma/migrations/`, `prisma/seed.js` |
 | README, env example, setup/API instructions, duplicate-assignment explanation, AI disclosure, assumptions/limitations | ✅ | This document + `.env.example` files + `docs/api-examples.http` |
 | **Optional:** Redis caching | ✅ | Versioned cache for nearby provider discovery (`GET /providers/available`) |
@@ -69,7 +69,7 @@ The repository contains:
 | **Optional:** Docker / Compose | ✅ | `docker-compose.yml` runs db + redis + pgadmin + api + web with health checks |
 | **Bonus:** Database UI | ✅ | pgAdmin 4 at `http://localhost:5050`, pre-loaded with the `ServiceFlow PostgreSQL` server |
 | **Optional:** Swagger / OpenAPI | ✅ | Interactive docs at `/docs`, JSON at `/docs-json`, static copy in `docs/openapi.json` |
-| **Optional:** Structured logging | ✅ | `nestjs-pino` JSON logs with request IDs, latency, status, user-aware error logs |
+| **Optional:** Structured logging | ✅ | `nestjs-pino` JSON logs with request IDs, latency, status, credential redaction, user-aware error logs |
 | **Bonus:** Frontend UI | ✅ | Polished React dashboard for customers and providers at `http://localhost:8080` |
 
 ---
@@ -133,19 +133,19 @@ serviceflow/
 │   ├── prisma/
 │   │   ├── schema.prisma                 # Models, enums, indexes
 │   │   ├── migrations/20261223000000_init/migration.sql  # CHECK constraints + partial unique index
-│   │   └── seed.js                       # Idempotent seed: demo accounts + 3 sample requests
+│   │   └── seed.js                       # Development-only idempotent seed (never logs credentials)
 │   ├── src/
 │   │   ├── auth/                         # POST /auth/login, GET /auth/me, JWT strategy
 │   │   ├── providers/                    # PATCH /providers/me/availability, GET /providers/available (Redis cache)
 │   │   ├── requests/                     # CRUD + accept/complete/cancel + nearby discovery + transactions
 │   │   ├── notifications/                # Socket.IO gateway, rooms, Redis adapter
 │   │   ├── common/                       # Guards, filters, pipes, CORS, geo utils, error envelope
-│   │   ├── config/                       # Env validation
+│   │   ├── config/                       # Env validation + log redaction config
 │   │   ├── health/                       # GET /health
 │   │   ├── prisma/  redis/               # Prisma & Redis modules
 │   │   ├── app.module.ts  main.ts
-│   ├── test/                             # 3 e2e suites (32 tests) against real PostgreSQL
-│   ├── docker-entrypoint.sh              # migrate deploy → seed → start API
+│   ├── test/                             # 6 e2e suites (44 tests) against real PostgreSQL + Redis
+│   ├── docker-entrypoint.sh              # migrate deploy → dev-only seed → start API
 │   ├── Dockerfile  .env.example  .env.test.example
 │   └── package.json
 ├── frontend/
@@ -205,7 +205,7 @@ docker volume rm serviceflow_pgadmin_data
 docker compose up -d pgadmin
 ```
 
-On startup the `api` container automatically runs `prisma migrate deploy`, then the idempotent seed (`prisma/seed.js`), then starts the API. No manual database setup is required.
+On startup the `api` container automatically runs `prisma migrate deploy`, then - only when `NODE_ENV=development` (the Compose default from `.env.example`) - the idempotent demo seed (`prisma/seed.js`), then starts the API. When `NODE_ENV=production`, demo seeding is skipped and `prisma/seed.js` itself refuses to run. No manual database setup is required.
 
 **Port conflicts?** Edit `.env` before starting. For example, this repository was verified with `REDIS_PORT=6380` because another local project already used 6379:
 
@@ -256,7 +256,7 @@ npm ci
 npm run dev                                  # http://localhost:5173, proxies /api & /socket.io to :3000
 ```
 
-If your local Redis is on another port (e.g. 6380), set `REDIS_URL=redis://localhost:6380` in `backend/.env` and `backend/.env.test`.
+If your local Redis is on another port (e.g. 6380), set `REDIS_URL=redis://localhost:6380` in `backend/.env` and `REDIS_URL=redis://localhost:6380/15` in `backend/.env.test` (tests require a dedicated non-zero Redis logical database). Demo seeding locally also requires `NODE_ENV=development` in `backend/.env` (the example already sets it).
 
 Other scripts:
 
@@ -264,8 +264,8 @@ Other scripts:
 | --- | --- | --- |
 | `backend/` | `npm run build` | Compile NestJS to `dist/` |
 | `backend/` | `npm run typecheck` | `tsc --noEmit` |
-| `backend/` | `npm test` | Unit tests (geo utilities) |
-| `backend/` | `npm run test:e2e` | Prepare test DB + run 32 e2e tests against real PostgreSQL |
+| `backend/` | `npm test` | Unit tests (geo, test-safety guards, log redaction) |
+| `backend/` | `npm run test:e2e` | Prepare test DB + run 44 e2e tests against real PostgreSQL + Redis |
 | `backend/` | `npm run test:all` | Unit + e2e |
 | `frontend/` | `npm run typecheck` | `tsc --noEmit` |
 | `frontend/` | `npm run build` | Production bundle in `dist/` |
@@ -293,6 +293,8 @@ Sample requests created once (skipped if they already exist):
 
 Seed behaviour:
 
+- **Development only:** `prisma/seed.js` refuses to run unless `NODE_ENV=development`, and the API entrypoint skips seeding unless `NODE_ENV=development` (with `RUN_SEED=true`). Production deployments must provision real accounts separately.
+- **No credential logging:** the seed never prints passwords or demo credentials to stdout/stderr; the accounts are documented in this README and `.env.example` instead.
 - Users are upserted with `update: {}` - restarting the API container never resets a provider's availability, location, or password.
 - Sample requests are created only if missing. Disable them with `SEED_SAMPLE_REQUESTS=false`.
 - Emails and passwords can be overridden via `SEED_*` environment variables (see `.env.example`).
@@ -305,6 +307,7 @@ Seed behaviour:
 
 | Variable | Default | Description |
 | --- | --- | --- |
+| `NODE_ENV` | `development` | Passed to the API container. `development` enables the demo seed; `production` disables it and skips seed logging |
 | `POSTGRES_PORT` | `5432` | Host port mapped to PostgreSQL |
 | `REDIS_PORT` | `6379` | Host port mapped to Redis |
 | `API_PORT` | `3000` | Host port mapped to the API |
@@ -321,19 +324,22 @@ Seed behaviour:
 | `THROTTLE_TTL_MS` | `60000` | Throttle window in milliseconds |
 | `CACHE_TTL_SECONDS` | `30` | TTL for cached provider discovery results |
 | `WS_REDIS_ADAPTER` | `true` | Enable Socket.IO Redis adapter for multi-instance fan-out |
-| `RUN_MIGRATIONS` / `RUN_SEED` | `true` | Run `prisma migrate deploy` / seed in the API entrypoint |
+| `WS_REVALIDATE_INTERVAL_MS` | `5000` | How often open WebSocket connections are re-checked against token expiry and the user's active state/role |
+| `RUN_MIGRATIONS` / `RUN_SEED` | `true` | Run `prisma migrate deploy` / request the demo seed in the API entrypoint (seed only runs when `NODE_ENV=development`) |
 | `SEED_CUSTOMER_EMAIL`, `SEED_CUSTOMER_PASSWORD`, `SEED_PROVIDER_EMAILS`, `SEED_PROVIDER_PASSWORD`, `SEED_SAMPLE_REQUESTS` | demo values | Seed configuration |
 
 ### Backend (`backend/.env` from `backend/.env.example`)
 
-`NODE_ENV`, `PORT` (3000), `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET` (min 16 chars), `JWT_EXPIRES_IN`, `CORS_ORIGINS`, `LOG_LEVEL`, `LOG_PRETTY`, `GLOBAL_THROTTLE_LIMIT`, `AUTH_THROTTLE_LIMIT`, `THROTTLE_TTL_MS`, `WS_REDIS_ADAPTER`, `CACHE_TTL_SECONDS`, and the `SEED_*` variables. Environment variables are validated at startup (`src/config/env.validation.ts`); the API refuses to boot with an invalid configuration.
+`NODE_ENV`, `PORT` (3000), `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET` (min 16 chars), `JWT_EXPIRES_IN`, `CORS_ORIGINS`, `LOG_LEVEL`, `LOG_PRETTY`, `GLOBAL_THROTTLE_LIMIT`, `AUTH_THROTTLE_LIMIT`, `THROTTLE_TTL_MS`, `WS_REDIS_ADAPTER`, `WS_REVALIDATE_INTERVAL_MS` (default 5000), `CACHE_TTL_SECONDS`, and the `SEED_*` variables. Environment variables are validated at startup (`src/config/env.validation.ts`); the API refuses to boot with an invalid configuration.
 
 ### Tests (`backend/.env.test` from `backend/.env.test.example`)
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `TEST_DATABASE_URL` | `postgresql://serviceflow:serviceflow_local_password@localhost:5432/serviceflow_test?schema=public` | Dedicated test database; created/migrated automatically by `test/prepare-db.js` |
-| `REDIS_URL` | `redis://localhost:6379` | Redis used by tests |
+| `TEST_DATABASE_URL` | `postgresql://serviceflow:serviceflow_local_password@localhost:5432/serviceflow_test?schema=public` | Dedicated test database; must end with `_test`; created/migrated automatically by `test/prepare-db.js` |
+| `REDIS_URL` | `redis://localhost:6379/15` | Redis used by tests; must use a dedicated non-zero logical database (default 15) |
+
+Test safety guards: `test/setup-env.ts` ignores any ambient `DATABASE_URL`, resolves only `TEST_DATABASE_URL`, and `test/helpers.ts` verifies `SELECT current_database()` ends with `_test` before truncating. Redis cleanup never calls `FLUSHDB`/`FLUSHALL`: it scans and unlinks only `serviceflow:*` keys inside the dedicated test Redis database, leaving sibling keys untouched.
 
 ### Frontend (`frontend/.env` from `frontend/.env.example`)
 
@@ -358,11 +364,13 @@ Interactive documentation: **`/docs`** (Swagger UI) and **`/docs-json`** (OpenAP
 - **Pagination:** `page` (default `1`, min `1`), `limit` (default `20`, max `100`).
 - **Ordering:** lists newest first (`createdAt desc, id desc`); nearby discovery by ascending distance.
 - **Timestamps:** ISO-8601 UTC strings (`createdAt`, `updatedAt`, `acceptedAt`, `completedAt`, `cancelledAt`).
-- **Privacy:** no endpoint ever returns `passwordHash`; request payloads expose only the customer's and assigned provider's `id` and `fullName` (no emails).
+- **Privacy:** no endpoint ever returns `passwordHash`; full request payloads expose only the customer's and assigned provider's `id` and `fullName` (no emails). Unassigned providers only receive a **redacted preview** of `PENDING` requests (no `customerId`, `customer`, or `notes`) until they are assigned.
 - **Rate limits:** `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` headers; `429 RATE_LIMITED` when exceeded (stricter on login).
 - **Request ID:** each response carries `x-request-id` (or honours a supplied `X-Request-Id`); the same ID appears in error envelopes and logs.
 
 ### Request object shape
+
+Full shape returned to the owning customer and to the assigned provider:
 
 ```json
 {
@@ -386,6 +394,8 @@ Interactive documentation: **`/docs`** (Swagger UI) and **`/docs-json`** (OpenAP
 ```
 
 Nearby discovery results add `pickupDistanceKm` (kilometres, 2 decimals, from the provider's search point to pickup).
+
+For an **unassigned provider** viewing a `PENDING` request (`GET /requests`, `GET /requests/:id`, `GET /requests/available`, and the `request.created` WebSocket event), the same object is returned **without** `customerId`, `customer`, and `notes`. Route coordinates/labels, status, reference, timestamps and `pickupDistanceKm` are kept so providers can decide whether to accept. The full shape is returned as soon as that provider accepts the request.
 
 ### Required endpoints - examples
 
@@ -554,8 +564,8 @@ curl -s -X POST http://localhost:3000/requests/$REQUEST_ID/cancel \
 | --- | --- | --- |
 | `GET /auth/me` | Any authenticated | Current user profile (fresh availability/location for the frontend) |
 | `GET /providers/available?lat&lng&radiusKm&limit` | Any authenticated | Nearby `AVAILABLE` providers sorted by distance, Redis-cached |
-| `GET /requests/available?lat&lng&radiusKm&limit` | Provider | Nearby `PENDING`, unassigned requests with `pickupDistanceKm` |
-| `GET /requests/:id` | Customer owner, assigned provider, or any provider while `PENDING`/unassigned | Single request details; otherwise `403 REQUEST_ACCESS_DENIED` |
+| `GET /requests/available?lat&lng&radiusKm&limit` | Provider | Nearby `PENDING`, unassigned requests with `pickupDistanceKm` (redacted previews) |
+| `GET /requests/:id` | Customer owner, assigned provider, or any provider while `PENDING`/unassigned | Full details for owner/assigned provider; redacted preview for eligible unassigned providers; otherwise `403 REQUEST_ACCESS_DENIED` |
 | `GET /health` | Public | Dependency health: PostgreSQL required, Redis optional |
 
 **`GET /providers/available`** - params: `lat` (-90..90, required), `lng` (-180..180, required), `radiusKm` (0.1..200, default 20), `limit` (1..50, default 10).
@@ -581,7 +591,7 @@ curl -s "http://localhost:3000/providers/available?lat=30.0444&lng=31.2357&radiu
 }
 ```
 
-**`GET /requests/available`** - provider only; params: `lat`, `lng`, `radiusKm` (0.1..200, default 30), `limit` (1..50, default 20). Only returns `PENDING` requests with `assignedProviderId = null`, ranked by great-circle distance from the given point to pickup. Live data, not cached.
+**`GET /requests/available`** - provider only; params: `lat`, `lng`, `radiusKm` (0.1..200, default 30), `limit` (1..50, default 20). Only returns `PENDING` requests with `assignedProviderId = null`, ranked by great-circle distance from the given point to pickup, as redacted previews (no `customerId`, `customer`, or `notes`). Live data, not cached.
 
 ```bash
 curl -s "http://localhost:3000/requests/available?lat=30.0444&lng=31.2357&radiusKm=25&limit=20" \
@@ -590,7 +600,7 @@ curl -s "http://localhost:3000/requests/available?lat=30.0444&lng=31.2357&radius
 
 ```json
 {
-  "data": [ { "id": "…", "reference": "SR-1000A1", "pickupDistanceKm": 1.85, "…": "…" } ],
+  "data": [ { "id": "…", "reference": "SR-1000A1", "status": "PENDING", "pickupDistanceKm": 1.85, "…": "no customer or notes" } ],
   "meta": { "latitude": 30.0444, "longitude": 31.2357, "radiusKm": 25, "limit": 20, "count": 2 }
 }
 ```
@@ -625,8 +635,8 @@ Returns `503` only when PostgreSQL is unreachable. When Redis is down the status
 
 | Action | Customer (owner) | Customer (other) | Provider (assigned) | Provider (other) | Provider (unavailable) |
 | --- | --- | --- | --- | --- | --- |
-| `GET /requests` | own only | own only | assigned + pending unassigned | assigned + pending unassigned | same |
-| `GET /requests/:id` | ✅ | 403 `REQUEST_ACCESS_DENIED` | ✅ always | ✅ only while `PENDING` & unassigned; else 403 | ✅ only while pending & unassigned |
+| `GET /requests` | own only (full) | own only (full) | assigned (full) + pending unassigned (preview) | assigned (full) + pending unassigned (preview) | same |
+| `GET /requests/:id` | ✅ full | 403 `REQUEST_ACCESS_DENIED` | ✅ full always | ✅ preview only while `PENDING` & unassigned; else 403 | ✅ preview only while pending & unassigned |
 | `POST /requests/:id/accept` | 403 `INSUFFICIENT_ROLE` | 403 `INSUFFICIENT_ROLE` | Idempotent 200 if `ACCEPTED` by them; 409 if terminal | 409 `REQUEST_ALREADY_ACCEPTED` once taken | 409 `PROVIDER_UNAVAILABLE` |
 | `POST /requests/:id/complete` | 403 `INSUFFICIENT_ROLE` | 403 `INSUFFICIENT_ROLE` | ✅ if `ACCEPTED` & assigned; else 409 | 403 `REQUEST_NOT_ASSIGNED_TO_YOU` if another provider owns it; else 409 | 403 `REQUEST_NOT_ASSIGNED_TO_YOU` / 409 |
 | `POST /requests/:id/cancel` | ✅ if `PENDING`; else 409 | 403 `REQUEST_ACCESS_DENIED` | 403 `INSUFFICIENT_ROLE` | 403 `INSUFFICIENT_ROLE` | 403 `INSUFFICIENT_ROLE` |
@@ -743,6 +753,7 @@ Result: losing providers get `409` without side effects, the winner emits exactl
 
 - **Transport:** Socket.IO (`/socket.io/`), WebSocket or polling fallback.
 - **Authentication:** pass the JWT in the handshake - `io(url, { auth: { token: accessToken } })` (a raw token or `Bearer <token>`; an `Authorization: Bearer …` header is also accepted). The gateway verifies the JWT, confirms the user exists and is active, and rejects the connection with `UNAUTHORIZED` otherwise before any room is joined.
+- **Session expiry & deactivation:** each handshake stores the JWT `exp`. A per-socket timer emits `UNAUTHORIZED` with `{ code: "TOKEN_EXPIRED", message }`, removes the socket from all rooms immediately, and disconnects it when the token expires. Independently, every `WS_REVALIDATE_INTERVAL_MS` (default 5000 ms) the gateway re-checks the user row in PostgreSQL and disconnects sockets whose account was deactivated (`ACCOUNT_DISABLED`) or whose role changed (`ACCOUNT_CHANGED`); rooms are also revalidated just before emitting events so a deactivated user cannot receive a new event. The frontend listens for the runtime `UNAUTHORIZED` event, clears the session and shows a single "Session expired" toast.
 - **Rooms:**
   - `user:{userId}` - every authenticated socket joins their own room.
   - `role:providers` - every provider socket joins the provider room.
@@ -753,7 +764,7 @@ Result: losing providers get `409` without side effects, the winner emits exactl
 | Event | Emitted to | Payload | When |
 | --- | --- | --- | --- |
 | `connected` | the connecting socket | `{ userId, role }` | After successful auth & room join |
-| `request.created` | `role:providers` | Full request view (pending requests are open work for providers) | Request created |
+| `request.created` | `role:providers` | **Redacted preview** of the pending request (no `customerId`, `customer`, or `notes`) | Request created |
 | `request.accepted` | `user:{customerId}` | Full request view | Accept committed |
 | `request.assigned` | `user:{assignedProviderId}` | Full request view | Accept committed (winner only) |
 | `request.feed.changed` | `role:providers` | `{ id, status, action: "accepted" }` - **minimal**, no coordinates, notes, or customer data | Accept committed (so other providers drop it from their feed and refetch via RBAC-scoped REST) |
@@ -770,10 +781,11 @@ Events are emitted **only after** the database transaction commits, and only whe
 `GET /providers/available` is cache-aside cached in Redis:
 
 - Coordinates are normalised to 5 decimals (~1 m) before querying and keying.
-- **Versioned keys:** `cache:providers:v{version}:{lat}:{lng}:{radiusKm}:{limit}`; the counter lives at `cache:providers:version`.
+- **Versioned keys:** `serviceflow:cache:providers:v{version}:{lat}:{lng}:{radiusKm}:{limit}`; the counter lives at `serviceflow:cache:providers:version`.
 - **TTL:** `CACHE_TTL_SECONDS` (default 30 s) protects against any missed invalidation.
-- **O(1) invalidation:** every `PATCH /providers/me/availability` (availability or coordinates) executes `INCR cache:providers:version` after the database update. Old keys become unreachable instantly and expire on their TTL - no `KEYS`/`SCAN` scans.
+- **O(1) invalidation:** every `PATCH /providers/me/availability` (availability or coordinates) executes `INCR serviceflow:cache:providers:version` after the database update. Old keys become unreachable instantly and expire on their TTL - no `KEYS`/`SCAN` scans. Every key created by ServiceFlow is namespaced under `serviceflow:`.
 - **Graceful degradation:** all Redis operations are wrapped; if Redis is unreachable, reads return `null` and the service falls back to SQL while logging a throttled warning.
+- **Test cleanup:** `RedisService.clearTestCache()` only deletes `serviceflow:*` keys via `SCAN` + `UNLINK` inside a dedicated non-zero Redis logical database (DB 15 in tests). It refuses to run outside `NODE_ENV=test` or against DB 0 and never uses `FLUSHDB`/`FLUSHALL`, so a shared Redis instance is safe.
 
 ---
 
@@ -819,7 +831,7 @@ Screenshots (captured from the running Compose stack at `http://localhost:8080`)
 
 ## Automated tests
 
-All e2e tests run against a **real PostgreSQL database** (`serviceflow_test`, created and migrated automatically from `backend/.env.test`) and real Redis - no mocking of the database layer.
+All e2e tests run against a **real PostgreSQL database** (`serviceflow_test`, created and migrated automatically from `backend/.env.test`) and a **real Redis** instance (dedicated DB 15) - no mocking of the database layer. Destructive helpers refuse to run unless `NODE_ENV=test`, the connected PostgreSQL database name passes a runtime `SELECT current_database()` check ending in `_test`, and Redis cleanup is restricted to `serviceflow:*` keys in a non-zero logical database.
 
 ```bash
 # 1. Start PostgreSQL and Redis (host ports from backend/.env.test; defaults 5432 / 6379)
@@ -830,8 +842,8 @@ cp backend/.env.test.example backend/.env.test
 
 # 3. Run
 cd backend
-npm test          # 4 unit tests (geo utilities)
-npm run test:e2e  # creates/migrates serviceflow_test, then runs 32 e2e tests
+npm test          # 20 unit tests (geo, test-safety guards, log redaction)
+npm run test:e2e  # creates/migrates serviceflow_test, then runs 44 e2e tests
 ```
 
 Current results (verified locally against PostgreSQL 16 + Redis 7):
@@ -839,10 +851,15 @@ Current results (verified locally against PostgreSQL 16 + Redis 7):
 | Suite | Tests | Coverage |
 | --- | --- | --- |
 | `src/common/utils/geo.spec.ts` (unit) | 4 | Haversine distance, coordinate validation |
+| `src/common/utils/test-safety.spec.ts` (unit) | 14 | `_test` database-name guards, test runtime env checks, dedicated Redis DB index validation |
+| `src/config/logger.config.spec.ts` (unit) | 2 | Pino redaction of passwords, tokens, cookies, auth headers and password hashes |
 | `test/app.e2e-spec.ts` | 12 | Login success/failure, validation, `/auth/me`, availability patch & RBAC, health, 404/401 envelopes |
 | `test/requests.e2e-spec.ts` | 15 | Create/accept/complete/cancel success paths, invalid transitions, repeated complete/cancel, idempotent accept, wrong-role & unrelated-user access, listing scopes/pagination, detail privacy, nearby provider/request discovery + Redis cache invalidation |
 | `test/concurrency.e2e-spec.ts` | 5 | Simultaneous multi-provider accept, concurrent dual-accept by one provider, duplicate/concurrent retries, DB-level constraint bypass tests, simultaneous cancel/accept |
-| **Total** | **36** | **32 e2e + 4 unit - all passing** |
+| `test/privacy.e2e-spec.ts` | 2 | Unassigned providers get redacted previews in list/detail/nearby; full customer data only after assignment; mixed lists hide other pending requests |
+| `test/realtime.e2e-spec.ts` | 3 | Real Socket.IO: redacted `request.created`, full events after assignment, active-socket disconnect on JWT expiry, disconnect on account deactivation |
+| `test/safety.e2e-spec.ts` | 7 | Test DB/Redis isolation, non-test DB refusal, `serviceflow:*`-scoped Redis cleanup, non-test/DB0 cleanup refusal, seed refusal in production, no seed password logging, working seeded login |
+| **Total** | **64** | **44 e2e + 20 unit - all passing** |
 
 Test design highlights:
 
@@ -850,6 +867,8 @@ Test design highlights:
 - The concurrency tests issue genuinely parallel HTTP requests (`Promise.all`) and assert both response counts and resulting database rows.
 - A dedicated test executes raw SQL to prove the partial unique index and integrity CHECK constraints hold even when the API is bypassed.
 - Login throttling is configured high in `test/setup-env.ts` so the tests' own login calls are not rate-limited.
+- Test isolation guards (`src/common/utils/test-safety.ts`) are covered by unit tests and by e2e tests that attempt to prepare a non-test database, clear Redis outside `NODE_ENV=test`, and target Redis DB 0; all are refused.
+- Real Socket.IO clients (`socket.io-client`) connect to a listening test app to prove token-expiry disconnects, deactivation disconnects, and privacy-safe real-time payloads.
 - The frontend was additionally smoke-tested end-to-end in a real Chromium browser through the Compose stack: login for both roles, request creation, real-time provider feed update + toast, accept, complete, cancel, location editor, and detail drawer - with zero console errors.
 
 ---
@@ -858,7 +877,9 @@ Test design highlights:
 
 - **Structured logs:** `nestjs-pino` emits JSON logs in production (`LOG_PRETTY=false` in Compose; pretty-printed locally when `LOG_PRETTY=true`).
 - **Request correlation:** every request gets an `x-request-id` (reused from the incoming header when present). Error logs, warning/error responses, and the `requestId` in error envelopes all reference the same ID so a failed API call can be traced to its log line.
-- **What is logged:** startup routes, request completion with method/path/status/latency, expected domain errors at `warn`, unexpected 5xx errors with stack traces, Redis degradation warnings (throttled), and Socket.IO disconnects at debug. Passwords, JWTs, and `Authorization` headers are not logged.
+- **What is logged:** startup routes, request completion with method/path/status/latency, expected domain errors at `warn`, unexpected 5xx errors with stack traces, Redis degradation warnings (throttled), and Socket.IO disconnects at debug.
+- **Credential redaction:** pino redact paths (`src/config/logger.config.ts`) censor `password`, `currentPassword`, `newPassword`, `passwordHash`, `accessToken`, `refreshToken`, `token`, request-body password/email fields, `Authorization`/`Cookie` request headers and `Set-Cookie` response headers (including nested objects) to `[REDACTED]`; unit tests verify the redaction.
+- **Seed logging:** `prisma/seed.js` never prints demo emails/passwords; it only reports completion and refuses to run outside `NODE_ENV=development`.
 - **Health endpoint:** `GET /health` reports database and Redis connectivity, uptime and timestamp; Compose uses it for the `api` container health check, and `web` starts only after `api` is healthy.
 - **Cache observability:** Redis fallback and Socket.IO Redis-adapter warnings are rate-limited to one log per 10 seconds per source.
 
@@ -869,7 +890,10 @@ Test design highlights:
 - **Passwords:** hashed with bcryptjs (cost 12); never returned by any endpoint or log. Login compares against a dummy hash for unknown emails to equalise timing.
 - **Tokens:** HS256 JWT with configurable expiry (default 1h), secret minimum length enforced at startup (≥16 chars). The strategy re-loads the user and rejects inactive accounts, so disabling a user invalidates access immediately.
 - **RBAC:** global `JwtAuthGuard` (opt-out via `@Public()`), `RolesGuard` for role-restricted routes, and service-level ownership/assignment checks against fresh DB state.
-- **Data privacy:** customers see only their own requests; providers see assigned requests plus pending unassigned work; other customers' and providers' completed/cancelled requests return `403`; WebSocket rooms enforce the same boundaries; only safe user fields are serialised.
+- **Data privacy:** customers see only their own requests; providers see assigned requests in full plus pending unassigned work as redacted previews (no `customerId`, `customer`, or `notes`); other customers' and providers' completed/cancelled requests return `403`; WebSocket rooms enforce the same boundaries and `request.created` carries only the preview; only safe user fields are serialised.
+- **WebSocket session lifecycle:** active sockets are disconnected at JWT expiry (`UNAUTHORIZED` + `TOKEN_EXPIRED`) and periodically re-checked against PostgreSQL for deactivation or role changes; pre-emit revalidation prevents events reaching revoked accounts.
+- **Test isolation:** destructive test helpers guard on `NODE_ENV=test`, actual DB name `_test`, and a dedicated non-zero Redis DB with prefix-scoped key cleanup only.
+- **Demo seed:** development-only (`NODE_ENV=development`) and silent about credentials in logs.
 - **Input validation:** global `ValidationPipe` with `whitelist`, `forbidNonWhitelisted`, and explicit transforms. Coordinates bounded; string lengths capped; UUID path params validated; request body size limit is Express's default.
 - **HTTP hardening:** Helmet (CSP disabled only so Swagger UI can render inline assets), CORS allow-list with credentials, `trust proxy` set to 1 hop for correct client IPs behind Nginx.
 - **Rate limiting:** global per-IP limit (300/min default) plus a stricter login limit (20/min default, configurable via env).
@@ -894,7 +918,7 @@ Test design highlights:
 **Limitations / deliberate non-goals**
 
 - No automated request expiry, background matching, provider re-assignment, or notifications when an accepted job sits idle. (A provider could hold an accepted request indefinitely; an expiry/reassignment job would be a natural extension.)
-- No refresh-token rotation, server-side token revocation/blacklist, or logout endpoint; JWTs simply expire. Suitable for this scope, but production would add short-lived access + refresh tokens and revocation.
+- No refresh-token rotation, server-side token revocation/blacklist, or logout endpoint; JWTs simply expire (active WebSocket connections are disconnected at expiry, and deactivated accounts are disconnected within `WS_REVALIDATE_INTERVAL_MS` via periodic DB re-checks). Production would add short-lived access + refresh tokens and a revocation list.
 - Rate limiting is in-memory per API instance (`@nestjs/throttler` default storage); horizontally scaled deployments would switch to a Redis-backed throttler storage.
 - Redis caching is applied to provider discovery only; request lists are always read live to keep feeds fresh and correct.
 - No file uploads, payments, chat, ratings, push/email/SMS notifications, or map-tile rendering (the UI renders a stylised SVG route sketch).
@@ -909,7 +933,7 @@ Test design highlights:
 In line with the assessment's request for transparency: **this submission was built with the assistance of an AI coding agent (OpenCode)** for architecture planning, code generation (backend, frontend, tests, Docker configuration, and documentation), and verification support. All requirements were mapped to concrete code, and the result was exercised against a real running stack:
 
 - `npm run build` and `npm run typecheck` (backend and frontend),
-- unit tests + 32 end-to-end tests against PostgreSQL 16 and Redis 7,
+- 20 unit tests + 44 end-to-end tests against PostgreSQL 16 and Redis 7,
 - full `docker compose up --build` with live HTTP, WebSocket, and Swagger checks,
 - real-browser smoke tests of both dashboards.
 

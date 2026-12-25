@@ -4,11 +4,11 @@ import { AvailabilityStatus, Prisma, Role } from '@prisma/client';
 import { AppException } from '../common/exceptions/app.exception';
 import { ProviderProfile, toProviderProfile } from '../common/utils/user.mapper';
 import { PrismaService } from '../prisma/prisma.service';
-import { RedisService } from '../redis/redis.service';
+import { RedisService, SERVICE_KEY_PREFIX } from '../redis/redis.service';
 import { DiscoverProvidersQueryDto } from './dto/discover-providers-query.dto';
 import { UpdateAvailabilityDto } from './dto/update-availability.dto';
 
-const PROVIDERS_CACHE_VERSION_KEY = 'cache:providers:version';
+const PROVIDERS_CACHE_VERSION_KEY = `${SERVICE_KEY_PREFIX}cache:providers:version`;
 
 export interface AvailableProvider {
   id: string;
@@ -101,7 +101,7 @@ export class ProvidersService {
     }
 
     const version = (await this.redis.getNumber(PROVIDERS_CACHE_VERSION_KEY)) ?? 0;
-    const cacheKey = `cache:providers:v${version}:${latitude}:${longitude}:${radiusKm}:${limit}`;
+    const cacheKey = `${SERVICE_KEY_PREFIX}cache:providers:v${version}:${latitude}:${longitude}:${radiusKm}:${limit}`;
     const ttlSeconds = this.config.get<number>('CACHE_TTL_SECONDS', 30);
 
     const cached = await this.redis.getJson<AvailableProvidersResult>(cacheKey);

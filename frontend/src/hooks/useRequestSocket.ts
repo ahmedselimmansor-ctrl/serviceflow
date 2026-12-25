@@ -43,19 +43,27 @@ export function useRequestSocket(): SocketStatus {
       void queryClient.invalidateQueries({ queryKey: ['requests'] });
     };
 
+    const expireSocketSession = () => {
+      // The JWT expired or the account was disabled: stop retrying forever
+      // and surface the same session-expired flow as an API 401.
+      socket.disconnect();
+      expireSession(token);
+    };
+
     const handleConnect = () => {
       setStatus('connected');
       // Catch up on anything missed while the socket was reconnecting.
       invalidateRequests();
     };
     const handleDisconnect = () => setStatus('disconnected');
+    const handleUnauthorized = () => {
+      setStatus('disconnected');
+      expireSocketSession();
+    };
     const handleConnectError = (error: Error) => {
       setStatus('disconnected');
       if (error?.message === 'UNAUTHORIZED') {
-        // The JWT expired or the account was disabled: stop retrying forever
-        // and surface the same session-expired flow as an API 401.
-        socket.disconnect();
-        expireSession(token);
+        expireSocketSession();
       }
     };
 
@@ -128,6 +136,7 @@ export function useRequestSocket(): SocketStatus {
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     socket.on('connect_error', handleConnectError);
+    socket.on('UNAUTHORIZED', handleUnauthorized);
     socket.on('request.created', handleCreated);
     socket.on('request.accepted', handleAccepted);
     socket.on('request.assigned', handleAssigned);
@@ -139,6 +148,7 @@ export function useRequestSocket(): SocketStatus {
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
       socket.off('connect_error', handleConnectError);
+      socket.off('UNAUTHORIZED', handleUnauthorized);
       socket.off('request.created', handleCreated);
       socket.off('request.accepted', handleAccepted);
       socket.off('request.assigned', handleAssigned);

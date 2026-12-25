@@ -1,15 +1,30 @@
 import * as dotenv from 'dotenv';
 import * as path from 'path';
+import {
+  assertDedicatedTestDatabaseUrl,
+  ensureDedicatedTestRedisUrl,
+} from '../src/common/utils/test-safety';
 
 // Optional local override file (gitignored). Existing process.env values win.
 dotenv.config({ path: path.resolve(__dirname, '..', '.env.test') });
 
 process.env.NODE_ENV = 'test';
-process.env.DATABASE_URL =
-  process.env.DATABASE_URL ||
+
+// Tests must never inherit an ambient DATABASE_URL. Always resolve the test
+// database from TEST_DATABASE_URL (or the local default) and require its name
+// to end with "_test" so resetDatabase() can never truncate a real database.
+const testDatabaseUrl =
   process.env.TEST_DATABASE_URL ||
   'postgresql://serviceflow:serviceflow_local_password@localhost:5432/serviceflow_test?schema=public';
-process.env.REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
+assertDedicatedTestDatabaseUrl(testDatabaseUrl, 'the test suite');
+process.env.TEST_DATABASE_URL = testDatabaseUrl;
+process.env.DATABASE_URL = testDatabaseUrl;
+
+// Keep tests out of Redis DB 0. A dedicated logical database plus scoped
+// ServiceFlow-prefixed deletion ensures sibling keys are never touched.
+process.env.REDIS_URL = ensureDedicatedTestRedisUrl(
+  process.env.REDIS_URL || 'redis://localhost:6379',
+);
 
 process.env.JWT_SECRET = 'test-only-jwt-secret-please-do-not-use-in-production-123456';
 process.env.JWT_EXPIRES_IN = '1h';
@@ -25,4 +40,5 @@ process.env.THROTTLE_TTL_MS = '60000';
 
 // Single-instance WS for tests; Redis cache still runs against the test Redis.
 process.env.WS_REDIS_ADAPTER = 'false';
+process.env.WS_REVALIDATE_INTERVAL_MS = '200';
 process.env.CACHE_TTL_SECONDS = '30';
